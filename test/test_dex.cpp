@@ -112,8 +112,16 @@ TEST(dex, toda_especie_es_alcanzable) {
     int cur = d, guard = 0;
     while (cur >= 1 && cur <= N && guard++ < 6) {
       reach[cur] = true;
-      if (cur == DEX_EEVEE) {  // rama especial del codigo del juego
-        reach[134] = reach[135] = reach[136] = true;
+      const int16_t *opts;
+      int nb = dexBranchOpts(cur, &opts);
+      if (nb > 0) {  // ramas (Eevee, Gloom, Tyrogue...): el juego elige cualquiera
+        for (int i = 0; i < nb; i++) {
+          // la rama y lo que venga despues de ella
+          for (int c = opts[i], g = 0; c >= 1 && c <= N && g < 6; c = DEX_TBL[c].evolvesTo, g++) {
+            reach[c] = true;
+            if (DEX_TBL[c].evolvesTo == 0) break;
+          }
+        }
         break;
       }
       if (DEX_TBL[cur].evolvesTo == 0) break;
@@ -164,7 +172,7 @@ TEST(dex, los_iniciales_clasicos_son_validos) {
   CHECK_EQ((int)(sizeof(CLASSIC_DEX) / sizeof(CLASSIC_DEX[0])), NUM_CLASSIC_DEX);
   for (int i = 0; i < NUM_CLASSIC_DEX; i++) {
     int16_t d = CLASSIC_DEX[i];
-    CHECK_RANGE(d, (int16_t)1, (int16_t)151);
+    CHECK_RANGE(d, (int16_t)1, (int16_t)DEX_COUNT);
     CHECK_MSG(DEX_TBL[d].rarity != R_EVO, "un inicial no puede ser una forma evolucionada");
   }
 }
@@ -208,7 +216,7 @@ TEST(dex, dexName_fuera_de_rango_no_revienta) {
     gLang = (Lang)lang;
     CHECK_STREQ(dexName(0), DEX_TBL[0].name);
     CHECK_STREQ(dexName(-1), DEX_TBL[0].name);
-    CHECK_STREQ(dexName(152), DEX_TBL[0].name);
+    CHECK_STREQ(dexName(DEX_COUNT + 1), DEX_TBL[0].name);
     CHECK_STREQ(dexName(30000), DEX_TBL[0].name);
   }
   gLang = LANG_DEFAULT;

@@ -1,0 +1,179 @@
+{
+  "Idle": {
+    "action_id": 0,
+    "width": 59,
+    "height": 60,
+    "frames": 6,
+    "durations_ms": [
+      200,
+      160,
+      170,
+      160,
+      200,
+      230
+    ],
+    "loop_preview": true
+  },
+  "WalkL": {
+    "action_id": 1,
+    "width": 59,
+    "height": 60,
+    "frames": 8,
+    "durations_ms": [
+      105,
+      105,
+      105,
+      105,
+      105,
+      105,
+      105,
+      105
+    ],
+    "loop_preview": true
+  },
+  "WalkR": {
+    "action_id": 2,
+    "width": 59,
+    "height": 60,
+    "frames": 8,
+    "durations_ms": [
+      105,
+      105,
+      105,
+      105,
+      105,
+      105,
+      105,
+      105
+    ],
+    "loop_preview": true
+  },
+  "Sleep": {
+    "action_id": 3,
+    "width": 74,
+    "height": 54,
+    "frames": 4,
+    "durations_ms": [
+      450,
+      480,
+      480,
+      450
+    ],
+    "loop_preview": true
+  },
+  "Eat": {
+    "action_id": 4,
+    "width": 60,
+    "height": 60,
+    "frames": 6,
+    "durations_ms": [
+      175,
+      175,
+      175,
+      175,
+      175,
+      175
+    ],
+    "loop_preview": true
+  },
+  "Hurt": {
+    "action_id": 5,
+    "width": 62,
+    "height": 62,
+    "frames": 5,
+    "durations_ms": [
+      90,
+      95,
+      110,
+      150,
+      210
+    ],
+    "loop_preview": false
+  },
+  "Attack": {
+    "action_id": 6,
+    "width": 77,
+    "height": 62,
+    "frames": 7,
+    "durations_ms": [
+      120,
+      180,
+      80,
+      90,
+      90,
+      100,
+      180
+    ],
+    "loop_preview": false
+  },
+  "Pose": {
+    "action_id": 7,
+    "width": 68,
+    "height": 61,
+    "frames": 4,
+    "durations_ms": [
+      180,
+      180,
+      220,
+      180
+    ],
+    "loop_preview": false
+  },
+  "Hop": {
+    "action_id": 8,
+    "width": 65,
+    "height": 67,
+    "frames": 7,
+    "durations_ms": [
+      120,
+      95,
+      85,
+      125,
+      85,
+      100,
+      180
+    ],
+    "loop_preview": false
+  },
+  "Nod": {
+    "action_id": 9,
+    "width": 60,
+    "height": 60,
+    "frames": 5,
+    "durations_ms": [
+      160,
+      130,
+      150,
+      130,
+      160
+    ],
+    "loop_preview": false
+  },
+  "DeepBreath": {
+    "action_id": 10,
+    "width": 61,
+    "height": 62,
+    "frames": 5,
+    "durations_ms": [
+      230,
+      260,
+      320,
+      260,
+      230
+    ],
+    "loop_preview": false
+  },
+  "Sit": {
+    "action_id": 11,
+    "width": 61,
+    "height": 47,
+    "frames": 4,
+    "durations_ms": [
+      250,
+      250,
+      250,
+      250
+    ],
+    "loop_preview": true
+  }
+}

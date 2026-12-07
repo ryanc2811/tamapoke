@@ -180,7 +180,8 @@ PmdMon galleryPmd;  // sprite grande de la vista detalle de la galeria (PMD/TPK2
 // galeria pokedex
 bool galleryOpen = false;
 bool galleryDirty = false;
-int galleryPage = 0;        // 10 paginas de 16
+int galleryPage = 0;        // paginas de 16
+#define GAL_PAGES ((DEX_COUNT + 15) / 16)
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
 
 bool screenOff = false;       // original 1.75: single PWR; 1.75C: triple-press lock
@@ -1064,8 +1065,8 @@ void handleSerial() {
     delay(100);
     ESP.restart();
   } else if (line == "REG") {
-    Serial.printf("pokedex %u/151:", pet.registeredCount());
-    for (int i = 1; i <= 151; i++)
+    Serial.printf("pokedex %u/%u:", pet.registeredCount(), (unsigned)DEX_COUNT);
+    for (int i = 1; i <= DEX_COUNT; i++)
       if (pet.isRegistered(i)) Serial.printf(" %d", i);
     Serial.println();
     Serial.println("DONE");
@@ -1339,7 +1340,7 @@ void onSwipe(int dir) {
     galleryPmd.unload();
     return;
   }
-  if (np > 9) np = 9;
+  if (np > GAL_PAGES - 1) np = GAL_PAGES - 1;
   if (np != galleryPage) {
     galleryPage = np;
     galleryDirty = true;
@@ -1848,7 +1849,7 @@ bool render() {
       printT(rar);
     }
     char reg[24];
-    snprintf(reg, sizeof(reg), T(S_POKEDEX_FMT), pet.registeredCount());
+    snprintf(reg, sizeof(reg), T(S_POKEDEX_FMT), pet.registeredCount(), (unsigned)DEX_COUNT);
     gfx->fillRect(0, 312, LCD_WIDTH, LCD_HEIGHT - 312, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     gfx->setTextColor(inkColor());
     setSize(2);
@@ -2863,7 +2864,7 @@ void renderGallery() {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
   char head[24];
-  snprintf(head, sizeof(head), T(S_POKEDEX_FMT), pet.registeredCount());
+  snprintf(head, sizeof(head), T(S_POKEDEX_FMT), pet.registeredCount(), (unsigned)DEX_COUNT);
   gfx->setTextColor(UI_INK);
   setSize(3);
   setCur(centerX(head, 3), 36);
@@ -2872,7 +2873,7 @@ void renderGallery() {
   for (int r = 0; r < 4; r++) {
     for (int c = 0; c < 4; c++) {
       int16_t dex = galleryPage * 16 + r * 4 + c + 1;
-      if (dex > 151) break;
+      if (dex > DEX_COUNT) break;
       int x = GAL_X + c * GAL_CELL, y = GAL_Y + r * GAL_CELL;
       const uint8_t *t = thumbs.get(dex);
       if (t) {
@@ -2894,9 +2895,10 @@ void renderGallery() {
     }
   }
   // puntos de pagina
-  for (int i = 0; i < 10; i++) {
-    if (i == galleryPage) gfx->fillCircle(170 + UI_DX + i * 14, 436, 4, UI_INK);
-    else gfx->drawCircle(170 + UI_DX + i * 14, 436, 3, UI_INK);
+  for (int i = 0; i < GAL_PAGES; i++) {
+    int dx = 233 + UI_DX - (GAL_PAGES - 1) * 6 + i * 12;  // centrados
+    if (i == galleryPage) gfx->fillCircle(dx, 436, 4, UI_INK);
+    else gfx->drawCircle(dx, 436, 3, UI_INK);
   }
   flushUI();
 }
@@ -2918,7 +2920,7 @@ void galleryTap(int16_t x, int16_t y) {
   int c = (x - GAL_X) / GAL_CELL, r = (y - GAL_Y) / GAL_CELL;
   if (c > 3 || r > 3) return;
   int16_t dex = galleryPage * 16 + r * 4 + c + 1;
-  if (dex > 151) return;
+  if (dex > DEX_COUNT) return;
   galleryDetail = dex;
   galleryPmd.load(dex, pet.isShinyRegistered(dex));
 }
@@ -3315,11 +3317,19 @@ void behNext() {
     beh.until = now + 15000;
   } else if (r < 60) {
     // gesto aleatorio entre los disponibles
-    // (Hop fuera: salta demasiado alto; Sit fuera: mira hacia atras)
-    static const uint8_t flair[] = { PMD_POSE, PMD_NOD, PMD_BREATH };
-    uint8_t pick[3], n = 0;
-    for (uint8_t f : flair)
+    // (Hop fuera: en PMD salta demasiado alto; Sit fuera: mira hacia atras.
+    //  Las especies propias, como Bumpy, traen Hop y Sit hechos a medida)
+    static const uint8_t flair[] = { PMD_POSE, PMD_NOD, PMD_BREATH, PMD_HOP, PMD_SIT };
+    uint8_t pick[5], n = 0;
+#ifdef DEX_CUSTOM_FIRST
+    const bool custom = pet.speciesId >= DEX_CUSTOM_FIRST;
+#else
+    const bool custom = false;
+#endif
+    for (uint8_t f : flair) {
+      if ((f == PMD_HOP || f == PMD_SIT) && !custom) continue;
       if (pmd.has(f)) pick[n++] = f;
+    }
     if (n) {
       beh.mode = 2;
       beh.act = pick[random(n)];

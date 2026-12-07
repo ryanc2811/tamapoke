@@ -159,3 +159,7 @@ LOCAL_NAMES = {
     150: {'de': 'MEWTU', 'ja': 'ミュウツー', 'ko': '뮤츠'},
     151: {'ja': 'ミュウ', 'ko': '뮤'},
 }
+
+# gen 2: generado por tools/gen_gen2.py (dex_gen2.py)
+from dex_gen2 import GEN2_NAMES  # noqa: E402
+LOCAL_NAMES.update(GEN2_NAMES)

@@ -7,7 +7,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from dex_data import DEX, TYPE_ACCENTS, CLASSIC, RARE, LEGENDARY
+from dex_data import DEX, TYPE_ACCENTS, CLASSIC, RARE, LEGENDARY, BRANCHES, FIRST_EGG, CUSTOM
 from dex_stats import BASE_STATS
 from dex_names import LOCAL_NAMES
 
@@ -24,17 +24,20 @@ TYPE_BIOME = {
     'roca': 4, 'tierra': 4, 'dragon': 1, 'hielo': 5,  # los dragones gen1 (Dratini) viven en el agua
     'normal': 0, 'electrico': 0, 'lucha': 0, 'veneno': 0,
     'psiquico': 0, 'fantasma': 0,
+    'acero': 4, 'siniestro': 2,  # gen 2
 }
 
 # excepciones por dex# (el tipo no basta): fosiles marinos roca/agua -> playa
-BIOME_OVERRIDE = {138: 1, 139: 1, 140: 1, 141: 1}  # Omanyte, Omastar, Kabuto, Kabutops
+BIOME_OVERRIDE = {138: 1, 139: 1, 140: 1, 141: 1,  # Omanyte, Omastar, Kabuto, Kabutops
+                  252: 0, 253: 0, 254: 0}        # la linea de Bumpy vive en la pradera
 
 
 def main():
     out = []
     out.append("#pragma once\n#include <stdint.h>\n#include \"i18n.h\"  // gLang\n\n")
     out.append("// GENERADO por tools/gen_dex.py desde tools/dex_data.py - no editar\n\n")
-    out.append("#define DEX_COUNT 151\n")
+    count = max(d[0] for d in DEX)
+    out.append(f"#define DEX_COUNT {count}\n")
     out.append("#define DEX_EEVEE 133  // rama al azar: 134/135/136\n\n")
     out.append(
         "// rareza: 0 = solo por evolucion, 1 = comun, 2 = raro, 3 = legendario\n"
@@ -50,7 +53,7 @@ def main():
         "};\n\n")
     # formas base = las que no son evolucion de nadie (las ramas de Eevee si lo son)
     evolved = {evo for *_, evo, _lvl in [(d[4], d[5]) for d in DEX] for evo in [_[0] for _ in [(d[4],) for d in DEX]]}
-    evolved = {d[4] for d in DEX if d[4]} | {135, 136}
+    evolved = {d[4] for d in DEX if d[4]} | {o for opts in BRANCHES.values() for o in opts}
     rarities = []
     out.append("static const DexEntry DEX_TBL[DEX_COUNT + 1] = {\n")
     out.append('  { "?", 0, 0, 0, 0x2946, 50, 50, 50, 50, 0 },  // 0: sin usar\n')
@@ -78,7 +81,7 @@ def main():
     for lg in ('fr', 'de', 'ja', 'ko'):
         out.append(f"static const char *const DEX_NAME_{lg.upper()}[DEX_COUNT + 1] = {{\n")
         fila = []
-        for num in range(0, 152):
+        for num in range(0, count + 1):
             nm = LOCAL_NAMES.get(num, {}).get(lg)
             fila.append(f'"{nm}"' if nm else 'nullptr')
             if len(fila) == 4:
@@ -100,6 +103,35 @@ def main():
         "  return n ? n : DEX_TBL[dex].name;\n"
         "}\n\n")
 
+    # ramas de evolucion: el juego elige la que falte en la Pokedex
+    width = max(len(v) for v in BRANCHES.values())
+    out.append("// ramas de evolucion: { base, opciones..., 0 de relleno }\n")
+    out.append(f"#define DEX_BRANCH_MAX {width}\n")
+    out.append("static const int16_t DEX_BRANCH_TBL[][DEX_BRANCH_MAX + 1] = {\n")
+    for base, opts in BRANCHES.items():
+        row = [base] + opts + [0] * (width - len(opts))
+        out.append("  { " + ", ".join(map(str, row)) + " },\n")
+    out.append("};\n")
+    out.append(f"#define NUM_DEX_BRANCH {len(BRANCHES)}\n")
+    out.append(
+        "// opciones de rama de `dex` (0 si no ramifica)\n"
+        "static inline int dexBranchOpts(int16_t dex, const int16_t **opts) {\n"
+        "  for (int i = 0; i < NUM_DEX_BRANCH; i++) {\n"
+        "    if (DEX_BRANCH_TBL[i][0] != dex) continue;\n"
+        "    int n = 0;\n"
+        "    while (n < DEX_BRANCH_MAX && DEX_BRANCH_TBL[i][1 + n]) n++;\n"
+        "    *opts = &DEX_BRANCH_TBL[i][1];\n"
+        "    return n;\n"
+        "  }\n"
+        "  return 0;\n"
+        "}\n\n")
+
+    if FIRST_EGG:
+        out.append("// el primer huevo de la partida es siempre esta especie (sin elegir inicial)\n")
+        out.append(f"#define DEX_FIRST_EGG {FIRST_EGG}\n")
+    if CUSTOM:
+        out.append("// especies propias (no PMD): animaciones hechas a medida, con Hop y Sit usables\n")
+        out.append(f"#define DEX_CUSTOM_FIRST {min(CUSTOM)}\n\n")
     out.append("// el primer huevo de la partida: iniciales clasicos\n")
     out.append("static const int16_t CLASSIC_DEX[] = { %s };\n" % ", ".join(map(str, CLASSIC)))
     out.append(f"#define NUM_CLASSIC_DEX {len(CLASSIC)}\n")

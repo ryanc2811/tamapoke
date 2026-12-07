@@ -52,10 +52,10 @@ class TestDexData(unittest.TestCase):
         cls.STATS, cls.NAMES = BASE_STATS, LOCAL_NAMES
         cls.byNum = {row[0]: row for row in DEX}
 
-    def test_estan_las_151_especies_sin_huecos_ni_repetidos(self):
+    def test_estan_todas_las_especies_sin_huecos_ni_repetidos(self):
         nums = [row[0] for row in self.DEX]
-        self.assertEqual(len(nums), 151)
-        self.assertEqual(sorted(nums), list(range(1, 152)))
+        self.assertGreaterEqual(len(nums), 251)
+        self.assertEqual(sorted(nums), list(range(1, len(nums) + 1)))
 
     def test_los_slugs_son_unicos_y_en_minusculas(self):
         slugs = [row[1] for row in self.DEX]

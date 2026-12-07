@@ -373,9 +373,10 @@ def egg():
     g = G()
     g.disk(16, 17, 8.6, 11.0, 'y', 'Y')
     g.outline()
-    g.rect(12, 11, 13, 12, 'g'); g.px(12, 13, 'g')
-    g.rect(19, 16, 20, 17, 'g'); g.px(20, 18, 'g')
-    g.rect(13, 22, 14, 23, 'g')
+    # motas rosas (Love Ball)
+    g.rect(12, 11, 13, 12, 'p'); g.px(12, 13, 'p')
+    g.rect(19, 16, 20, 17, 'p'); g.px(20, 18, 'p')
+    g.rect(13, 22, 14, 23, 'p')
     return g.rows()
 
 
@@ -443,14 +444,17 @@ def icon_food():
 
 
 def icon_play():
+    # Love Ball: mitad de arriba rosa con un corazon blanco
     g = G(16)
-    g.disk(8, 8, 6.2, 6.2, 'r', 'R')
+    g.disk(8, 8, 6.2, 6.2, 'p', 'P')
     g.disk(8, 11.4, 5.4, 3.2, 'w', 'Y')
     g.outline()
     g.rect(3, 8, 13, 8, 'k')
     g.px(2, 8, 'k'); g.px(14, 8, 'k')
     g.rect(7, 7, 9, 9, 'k')
     g.px(8, 8, 'w')
+    for x, y in ((7, 4), (9, 4), (7, 5), (8, 5), (9, 5), (8, 6)):
+        g.px(x, y, 'w')
     return g.rows()
 
 
@@ -561,7 +565,7 @@ def render(path="tools/sheet.png", scale=10, percol=3):
     names = list(SPRITES)
     ncols = percol
     nrows = (len(names) + ncols - 1) // ncols
-    bgs = ['#f2efe1', '#141828']
+    bgs = ['#fae6ea', '#141828']
     cw, chh = W * scale + pad, H * scale + pad + 18
     img = Image.new('RGB', (len(bgs) * (ncols * cw + pad) + pad, nrows * chh + pad), '#888888')
     d = ImageDraw.Draw(img)
@@ -604,9 +608,9 @@ SPECIES_META = {
 ACCENT = {"TYPE_FUEGO": '#e8503a', "TYPE_PLANTA": '#3c8a4c', "TYPE_AGUA": '#4f93c4'}
 
 UI_COLORS = {
-    'UI_BG_DAY': '#f2efe1', 'UI_BG_NIGHT': '#141828',
+    'UI_BG_DAY': '#fae6ea', 'UI_BG_NIGHT': '#141828',
     'UI_INK': '#2a2a36', 'UI_INK_NIGHT': '#d8dcf0',
-    'UI_TRACK': '#d8d2bd',
+    'UI_TRACK': '#e8c4cc',
     'UI_BAR_OK': '#58b868', 'UI_BAR_WARN': '#e8a23c', 'UI_BAR_BAD': '#e8503a',
     'UI_WHITE': '#ffffff',
 }

@@ -27,6 +27,8 @@ TYPE_ACCENTS = {
     'roca':      '#93803d',
     'fantasma':  '#6a5a9e',
     'dragon':    '#5a52c4',
+    'acero':     '#8a96a6',   # gen 2
+    'siniestro': '#5c4a3d',   # gen 2
 }
 
 # num, slug, display, tipo, evolucionaA, nivel
@@ -192,4 +194,33 @@ RARE = {58, 77, 83, 88, 95, 106, 107, 108, 111, 113, 114, 115, 122, 123,
         124, 125, 126, 127, 128, 131, 132, 137, 138, 140, 142, 143, 147}
 LEGENDARY = {144, 145, 146, 150, 151}
 
+SLUGS = {n: s for n, s, *_ in DEX}
+
+
+# --- gen 2 (152-251): datos generados por tools/gen_gen2.py en dex_gen2.py ---
+from dex_gen2 import GEN2_DEX, CROSS_EVOS, BRANCHES, RARE2, LEGENDARY2  # noqa: E402
+
+DEX = [(n, s, d, t, *CROSS_EVOS[n]) if n in CROSS_EVOS else (n, s, d, t, e, l)
+       for n, s, d, t, e, l in DEX] + GEN2_DEX
+# las que ahora nacen de un bebe de gen 2 (Hitmonlee de Tyrogue, Jynx de Smoochum...)
+# ya no salen de huevo: la rareza pasa a su forma bebe
+_EVOLVED = {e for *_, e, _l in DEX if e} | {o for v in BRANCHES.values() for o in v}
+RARE = (RARE | set(RARE2)) - _EVOLVED
+# Pikachu ya nace de Pichu: el inicial clasico pasa a ser Pichu
+CLASSIC = [172 if n == 25 else n for n in CLASSIC]
+LEGENDARY = LEGENDARY | set(LEGENDARY2)
+
+# --- especies propias (no estan en PMD SpriteCollab; sprites con tools/custom_mons.py) ---
+# La linea de Bumpy, la oveja de fuego.
+CUSTOM_DEX = [
+    (252, 'bumpy', 'BUMPY', 'fuego', 253, 16),
+    (253, 'bumpblaze', 'BUMPBLAZE', 'fuego', 254, 36),
+    (254, 'bumphemoth', 'BUMPHEMOTH', 'fuego', 0, 0),
+]
+CUSTOM_STATS = {252: (48, 50, 55, 48), 253: (65, 68, 72, 66), 254: (88, 95, 92, 90)}
+CUSTOM = {n for n, *_ in CUSTOM_DEX}
+DEX = DEX + CUSTOM_DEX
+RARE = RARE | {252}        # tras el primer huevo, Bumpy puede volver como rara
+FIRST_EGG = 252            # el primer huevo de la partida es siempre Bumpy (sin elegir inicial)
+SLUGS = {n: s for n, s, *_ in DEX}
 SLUGS = {n: s for n, s, *_ in DEX}

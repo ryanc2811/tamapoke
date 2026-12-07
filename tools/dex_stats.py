@@ -152,3 +152,10 @@ BASE_STATS = {
     150: (106, 110, 90, 130),
     151: (100, 100, 100, 100),
 }
+
+# gen 2: generado por tools/gen_gen2.py (dex_gen2.py)
+from dex_gen2 import GEN2_STATS  # noqa: E402
+BASE_STATS.update(GEN2_STATS)
+# especies propias (Bumpy y su linea)
+from dex_data import CUSTOM_STATS  # noqa: E402
+BASE_STATS.update(CUSTOM_STATS)

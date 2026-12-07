@@ -1,5 +1,16 @@
 # TamaPoke
 
+> **Love Ball edition (this fork).** Based on [socquique/TamaPoke](https://github.com/socquique/TamaPoke).
+> Changes: the Pokédex goes up to **#251 (Gen 1 + Gen 2)**, including Gen 2 evolutions of Gen 1 lines (Crobat,
+> Steelix, Scizor...), baby Pokémon (Pichu, Tyrogue...) and branching evolutions (Eevee, Gloom, Poliwhirl,
+> Slowpoke, Tyrogue pick whichever form you're missing). There's also a custom fire-sheep line, **Bumpy (#252) →
+> Bumpblaze (#253) → Bumphemoth (#254)**. The first egg is always Bumpy. Its 12 animations per stage come from
+> `tools/custom/bumpy_pack/` via `tools/custom_mons.py` (shinies are recoloured automatically), and it also
+> uses Hop and Sit. The UI has a Love Ball look: a pink Love Ball icon and minigame ball, pink-spotted eggs
+> and pale-pink menus. Gen 2 data comes from `tools/gen_gen2.py`, which reads PokeAPI's CSVs on GitHub.
+> `.github/workflows/pages.yml` builds the firmware and publishes the web installer to GitHub Pages.
+
+
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://socquique.github.io/TamaPoke/web/)
 [![MakerWorld](https://img.shields.io/badge/MakerWorld-3D%20case-00AE42?logo=bambulab&logoColor=white)](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)
 ![Board](https://img.shields.io/badge/board-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)

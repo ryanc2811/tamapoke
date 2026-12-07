@@ -23,7 +23,11 @@ void Pet::newEgg() {
   speciesId = -1;
   prevSpeciesId = -1;
   eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
+#ifdef DEX_FIRST_EGG
+  starterPick = false;  // el primer huevo es fijo: no se elige inicial
+#else
   starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
+#endif
   // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
   int shinyBase = (lastEnd == CER_FAREWELL ? 24 : 48) - careBonus();
   if (shinyBase < 8) shinyBase = 8;
@@ -210,11 +214,13 @@ void Pet::flushSave() {
 // quedan miembros sin registrar en la linea evolutiva de esta base?
 bool Pet::lineHasUnregistered(int16_t base) const {
   int16_t cur = base;
-  for (int guard = 0; cur >= 1 && cur <= 151 && guard < 6; guard++) {
+  for (int guard = 0; cur >= 1 && cur <= DEX_COUNT && guard < 6; guard++) {
     if (!isRegistered(cur)) return true;
-    if (cur == DEX_EEVEE) {
-      for (int16_t b = 134; b <= 136; b++)
-        if (!isRegistered(b)) return true;
+    const int16_t *opts;
+    int nb = dexBranchOpts(cur, &opts);
+    if (nb > 0) {  // rama (Eevee, Gloom, Tyrogue...): cuenta cada opcion y su linea
+      for (int i = 0; i < nb; i++)
+        if (lineHasUnregistered(opts[i])) return true;
       return false;
     }
     cur = DEX_TBL[cur].evolvesTo;
@@ -223,7 +229,7 @@ bool Pet::lineHasUnregistered(int16_t base) const {
 }
 
 uint8_t Pet::eggRarity() const {
-  return (eggTarget >= 1 && eggTarget <= 151) ? DEX_TBL[eggTarget].rarity : R_COMUN;
+  return (eggTarget >= 1 && eggTarget <= DEX_COUNT) ? DEX_TBL[eggTarget].rarity : R_COMUN;
 }
 
 // elige la especie del huevo: tirada de rareza (mejorada por una despedida
@@ -231,7 +237,11 @@ uint8_t Pet::eggRarity() const {
 int16_t Pet::pickEggSpecies() {
   // primera partida: inicial clasico
   if (registeredCount() == 0) {
+#ifdef DEX_FIRST_EGG
+    return DEX_FIRST_EGG;  // el primer huevo siempre es Bumpy
+#else
     return CLASSIC_DEX[random(NUM_CLASSIC_DEX)];
+#endif
   }
 
   uint8_t tier = R_COMUN;
@@ -248,9 +258,9 @@ int16_t Pet::pickEggSpecies() {
   // si la pokedex del tier esta completa, vale cualquiera del tier
   for (int pass = 0; pass < 2; pass++) {
     for (int t = tier; t >= R_COMUN; t--) {
-      int16_t cand[80];
+      int16_t cand[DEX_COUNT];
       int n = 0;
-      for (int16_t d = 1; d <= 151 && n < 80; d++) {
+      for (int16_t d = 1; d <= DEX_COUNT && n < DEX_COUNT; d++) {
         if (DEX_TBL[d].rarity != t) continue;
         if (pass == 0 && !lineHasUnregistered(d)) continue;
         cand[n++] = d;
@@ -262,7 +272,7 @@ int16_t Pet::pickEggSpecies() {
 }
 
 void Pet::registerSpecies(int16_t dex) {
-  if (dex < 1 || dex > 151) return;
+  if (dex < 1 || dex > DEX_COUNT) return;
   dexReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
   if (shiny) dexShinyReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
 }
@@ -349,7 +359,7 @@ uint16_t Pet::speStat() const {
 
 uint16_t Pet::registeredCount() const {
   uint16_t n = 0;
-  for (int i = 1; i <= 151; i++)
+  for (int i = 1; i <= DEX_COUNT; i++)
     if (isRegistered(i)) n++;
   return n;
 }
@@ -432,13 +442,15 @@ void Pet::evolve() {
   const DexEntry &d = DEX_TBL[speciesId];
   prevSpeciesId = speciesId;
   int16_t next = d.evolvesTo;
-  if (speciesId == DEX_EEVEE) {
-    // rama de Eevee: prefiere la evolucion que falte en la pokedex
-    int16_t opts[3];
+  const int16_t *branch;
+  int nb = dexBranchOpts(speciesId, &branch);
+  if (nb > 0) {
+    // rama (Eevee, Gloom, Poliwhirl, Slowpoke, Tyrogue): prefiere la que falte
+    int16_t opts[DEX_BRANCH_MAX];
     int n = 0;
-    for (int16_t b = 134; b <= 136; b++)
-      if (!isRegistered(b)) opts[n++] = b;
-    next = n > 0 ? opts[random(n)] : (int16_t)(134 + random(3));
+    for (int i = 0; i < nb; i++)
+      if (!isRegistered(branch[i])) opts[n++] = branch[i];
+    next = n > 0 ? opts[random(n)] : branch[random(nb)];
   }
   speciesId = next;
   registerSpecies(speciesId);

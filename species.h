@@ -7,11 +7,11 @@
 #define SPRITE_W 32
 #define SPRITE_H 32
 
-#define UI_BG_DAY 0xF77C  // #f2efe1
+#define UI_BG_DAY 0xFF3D  // #fae6ea
 #define UI_BG_NIGHT 0x10C5  // #141828
 #define UI_INK 0x2946  // #2a2a36
 #define UI_INK_NIGHT 0xDEFE  // #d8dcf0
-#define UI_TRACK 0xDE97  // #d8d2bd
+#define UI_TRACK 0xEE39  // #e8c4cc
 #define UI_BAR_OK 0x5DCD  // #58b868
 #define UI_BAR_WARN 0xED07  // #e8a23c
 #define UI_BAR_BAD 0xEA87  // #e8503a
@@ -416,13 +416,13 @@ static const char* const SPR_ICON_PLAY[16] = {  // 16x16
   "................",
   "................",
   ".......kkk......",
-  ".....kkrrrkk....",
-  "....krrrrrrrk...",
-  "...krrrrrrrrrk..",
-  "...krrrrrrrrrk..",
-  "..krrrrkkkrrrRk.",
+  ".....kkpppkk....",
+  "....kppwpwppk...",
+  "...kpppwwwpppk..",
+  "...kppppwppppk..",
+  "..kppppkkkpppPk.",
   "..kkkkkkwkkkkkk.",
-  "..krrwwkkkwwrRk.",
+  "..kppwwkkkwwpPk.",
   "...kwwwwwwwwwk..",
   "...kwwwwwwwwYk..",
   "...kwwwwwwwwYk..",
@@ -538,19 +538,19 @@ static const char* const SPR_EGG[32] = {  // 32x32
   "............kyyyyyyyk...........",
   "...........kyyyyyyyyyk..........",
   "..........kyyyyyyyyyyyk.........",
-  ".........kyyggyyyyyyyyyk........",
-  ".........kyyggyyyyyyyyyk........",
-  "........kyyygyyyyyyyyyyYk.......",
+  ".........kyyppyyyyyyyyyk........",
+  ".........kyyppyyyyyyyyyk........",
+  "........kyyypyyyyyyyyyyYk.......",
   "........kyyyyyyyyyyyyyYYk.......",
   "........kyyyyyyyyyyyyyYYk.......",
-  "........kyyyyyyyyyyggyYYk.......",
-  "........kyyyyyyyyyyggyYYk.......",
-  "........kyyyyyyyyyyygyYYk.......",
+  "........kyyyyyyyyyyppyYYk.......",
+  "........kyyyyyyyyyyppyYYk.......",
+  "........kyyyyyyyyyyypyYYk.......",
   "........kyyyyyyyyyyyyyYYk.......",
   "........kyyyyyyyyyyyyyYYk.......",
   "........kyyyyyyyyyyyyYYYk.......",
-  ".........kyyyggyyyyyyYYk........",
-  ".........kyyyggyyyyyYYYk........",
+  ".........kyyyppyyyyyyYYk........",
+  ".........kyyyppyyyyyYYYk........",
   "..........kyyyyyyyYYYYk.........",
   "...........kyyYYYYYYYk..........",
   "............kYYYYYYYk...........",
