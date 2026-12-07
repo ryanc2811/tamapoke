@@ -21,8 +21,15 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: TamaPoke
     steps:
+      # arduino-cli exige que la carpeta se llame como el .ino (TamaPoke/TamaPoke.ino);
+      # este fork se llama "tamapoke" en minusculas y en Linux importa
       - uses: actions/checkout@v4
+        with:
+          path: TamaPoke
 
       - name: Install arduino-cli
         uses: arduino/setup-arduino-cli@v2
@@ -61,7 +68,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: TamaPoke/web
 
   deploy:
     needs: build

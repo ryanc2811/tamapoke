@@ -9,8 +9,15 @@ jobs:
   firmware:
     name: Compile firmware
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: TamaPoke
     steps:
+      # arduino-cli exige que la carpeta se llame como el .ino (TamaPoke/TamaPoke.ino);
+      # este fork se llama "tamapoke" en minusculas y en Linux importa
       - uses: actions/checkout@v4
+        with:
+          path: TamaPoke
 
       - name: Install arduino-cli
         uses: arduino/setup-arduino-cli@v2
