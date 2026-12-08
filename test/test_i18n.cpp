@@ -57,6 +57,22 @@ static const ExpectedFmt EXPECTED[] = {
   { S_MISTAKES_FMT,    "%u" },
   { S_FAREWELL_BTN,    "%s" },
   { S_RUNAWAY_BTN,     "%s" },
+  { S_ROUND_FMT,       "%u" },
+  { S_WILD_FMT,        "%s" },
+  { S_BOSS_FMT,        "%s" },
+  { S_USED_FMT,        "%s,%s" },
+  { S_FAINTED_FMT,     "%s" },
+  { S_HUNG_ON_FMT,     "%s" },
+  { S_STAT_UP_FMT,     "%s,%s" },
+  { S_STAT_DOWN_FMT,   "%s,%s" },
+  { S_HEALED_FMT,      "%s" },
+  { S_WIN_STREAK_FMT,  "%u" },
+  { S_WAVE_FMT,        "%u" },
+  { S_BEST_WAVE_FMT,   "%u" },
+  { S_RUN_OVER_FMT,    "%u" },
+  { S_XP_GAIN_FMT,     "%u" },
+  { S_LEARNED_FMT,     "%s" },
+  { S_DEF_GAIN_FMT,    "%u" },
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 

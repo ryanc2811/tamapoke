@@ -209,6 +209,16 @@ class TestBuffersDeTexto(unittest.TestCase):
         'S_INFO_FMT': ('baya',),
         'S_FAREWELL_BTN': ('nombre_o_apodo',),
         'S_RUNAWAY_BTN': ('nombre_o_apodo',),
+        # combates (edicion Love Ball)
+        'S_WILD_FMT': ('nombre',),
+        'S_BOSS_FMT': ('nombre',),
+        'S_USED_FMT': ('nombre_o_apodo', 'movimiento'),
+        'S_FAINTED_FMT': ('nombre_o_apodo',),
+        'S_HUNG_ON_FMT': ('nombre_o_apodo',),
+        'S_HEALED_FMT': ('nombre_o_apodo',),
+        'S_STAT_UP_FMT': ('nombre_o_apodo', 'estadistica'),
+        'S_STAT_DOWN_FMT': ('nombre_o_apodo', 'estadistica'),
+        'S_LEARNED_FMT': ('movimiento',),
     }
     CIFRAS = {'u': 5, 'd': 5, 'lu': 10}
     ESPEC = re.compile(r'%0?\d*(lu|u|d|s)')
@@ -231,6 +241,7 @@ class TestBuffersDeTexto(unittest.TestCase):
         cls.ino = leer('TamaPoke.ino').splitlines()
         cls.APODO = int(re.search(r'char\s+nick\[(\d+)\]', leer('pet.h')).group(1)) - 1
         base = max(len(row[2].encode()) for row in DEX)
+        cls.MOVIMIENTO = max(len(n) for n in re.findall(r'\{ "([^"]+)", \d+, \d+', leer('moves.h')))
         cls.NOMBRE = {}
         for lang in cls.LANGS:
             propios = [n[lang.lower()] for n in LOCAL_NAMES.values() if lang.lower() in n]
@@ -269,6 +280,11 @@ class TestBuffersDeTexto(unittest.TestCase):
                 total += self.NOMBRE[lang]
             elif arg == 'nombre_o_apodo':
                 total += max(self.NOMBRE[lang], self.APODO)
+            elif arg == 'movimiento':
+                total += self.MOVIMIENTO
+            elif arg == 'estadistica':
+                total += max(self.bytes_literal(self.LIT[b][li]) for b in
+                             ('S_STAT_ATK', 'S_STAT_DEF', 'S_STAT_SPE'))
             elif arg == 'baya':
                 total += max(self.bytes_literal(self.LIT[b][li]) for b in
                              ('S_BERRY_UNK', 'S_BERRY_RED', 'S_BERRY_BLUE', 'S_BERRY_GREEN'))

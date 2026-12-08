@@ -41,8 +41,10 @@ enum : uint16_t {
   MED_LV10 = 1 << 0, MED_LV25 = 1 << 1, MED_LV50 = 1 << 2,
   MED_BERRY = 1 << 3, MED_STREAK7 = 1 << 4, MED_BOND = 1 << 5,
   MED_FINAL = 1 << 6, MED_FIT = 1 << 7,
+  MED_BATTLE = 1 << 8,     // racha de 3 victorias en el desafio diario
+  MED_ADVENTURE = 1 << 9,  // llegar a la oleada 10 en Aventura
 };
-#define MED_COUNT 8
+#define MED_COUNT 10
 
 class Pet {
 public:
@@ -80,6 +82,15 @@ public:
   uint16_t lastMilestone = 0;  // hito de racha ya celebrado
   uint16_t gameHi = 0;     // record del minijuego (del jugador)
   uint16_t strHi = 0;      // record de golpes al saco
+  // --- edicion Love Ball: memoria, combates y XP extra ---
+  uint16_t memHi = 0;          // record del juego de memoria (del jugador)
+  uint32_t xpBonus = 0;        // minutos de XP ganados combatiendo (del individuo; no acorta su vida)
+  uint16_t winStreak = 0, bestWinStreak = 0;  // dias seguidos ganando el desafio diario (del jugador)
+  uint16_t battleWins = 0;     // victorias totales (del jugador)
+  uint32_t lastBattleDay = 0;  // dia local del ultimo desafio diario
+  uint16_t advBest = 0;        // mejor oleada de Aventura (del jugador)
+  uint16_t petBestWave = 0;    // mejor oleada de este individuo (medalla)
+  int16_t learnedMove = -1;    // ultimo movimiento aprendido (banner)
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
@@ -88,6 +99,26 @@ public:
   void feed();              // baya roja (compatibilidad)
   void feedBerry(uint8_t color);  // 0 roja, 1 azul, 2 verde
   void feedCandy();
+  // donut: la comida favorita de la linea de Bumpy
+  bool lovesDonuts() const {
+#ifdef DEX_CUSTOM_FIRST
+    return !isEgg() && speciesId >= DEX_CUSTOM_FIRST;
+#else
+    return false;
+#endif
+  }
+  void feedDonut();
+  bool showDonutLove() const { return timeLeft(donutUntil) > 0; }
+  // juego de memoria: entrena la DEF
+  uint8_t memoryResult(uint16_t rounds);
+  // combates
+  bool canDailyBattle() const;      // no lo ha hecho hoy y tiene fuerzas
+  bool tooTiredToBattle() const { return energy < 20; }
+  void dailyBattleResult(bool won); // aplica premio, racha y XP
+  void startAdventure();            // gasta energia
+  void adventureResult(uint16_t wavesCleared);
+  void addXp(uint32_t minutes);     // XP extra: sube de nivel antes (no envejece)
+  bool showLearned() const { return learnedMove >= 0 && timeLeft(learnedUntil) > 0; }
   bool lovesBerry(uint8_t color) const {
     return !isEgg() && (speciesId % 3) == color;  // gusto oculto por especie
   }
@@ -137,7 +168,7 @@ public:
   // alcanza jugando normal, porque "quedaros juntos" permite posponer la
   // despedida indefinidamente. Se topa en 999 en vez de desbordar.
   uint16_t level() const {
-    uint32_t lv = 1 + ageMinutes / MINUTES_PER_LEVEL;
+    uint32_t lv = 1 + (ageMinutes + xpBonus) / MINUTES_PER_LEVEL;
     return lv > 999 ? 999 : (uint16_t)lv;
   }
   bool isRegistered(int16_t dex) const {
@@ -196,6 +227,10 @@ private:
   uint8_t bondToday = 0;       // tope diario de subida de vinculo
   uint32_t medalUntil = 0;     // celebracion de medalla en pantalla
   uint32_t milestoneUntil = 0; // celebracion de hito de racha
+  uint32_t donutUntil = 0;     // "le encantan los donuts!"
+  uint32_t learnedUntil = 0;   // banner de movimiento nuevo
+  uint16_t movesLv = 0;        // nivel hasta el que ya se anunciaron movimientos
+  void checkNewMove();
 
   uint32_t today() const { return clockLocalDay(lastSeenEpoch); }
   void registerCare();   // primer cuidado del dia: racha + vinculo

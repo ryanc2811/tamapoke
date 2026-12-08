@@ -1,4 +1,5 @@
 #include "pet.h"
+#include "battle.h"  // movimientos aprendidos por nivel
 #include "dex.h"
 #include "audio.h"
 
@@ -117,6 +118,22 @@ void Pet::update(uint32_t nowMs) {
   while (nowMs - lastTick >= PET_TICK_MS) {
     lastTick += PET_TICK_MS;
     tick();
+  }
+  checkNewMove();
+}
+
+// al subir de nivel puede aprender un movimiento: se anuncia con un banner
+void Pet::checkNewMove() {
+  if (isEgg() || ceremony != CER_NONE) return;
+  uint16_t lv = level();
+  if (movesLv == 0 || movesLv > lv) { movesLv = lv; return; }  // recien nacido / recargado
+  if (lv == movesLv) return;
+  int m = newMoveBetween(speciesId, movesLv, lv);
+  movesLv = lv;
+  if (m >= 0) {
+    learnedMove = m;
+    learnedUntil = millis() + 6000;
+    if (!sleeping) sfxPlay(SFX_LEVEL);
   }
 }
 
@@ -327,6 +344,8 @@ void Pet::checkMedals() {
   if (bond >= 100) medals |= MED_BOND;
   if (DEX_TBL[speciesId].evolvesTo == 0) medals |= MED_FINAL;
   if (weight == 0 && level() >= 5 && careMistakes == 0) medals |= MED_FIT;
+  if (winStreak >= 3) medals |= MED_BATTLE;
+  if (petBestWave >= 10) medals |= MED_ADVENTURE;
   uint16_t gained = medals & ~before;
   if (gained) {
     for (uint16_t m = gained; m; m &= (m - 1)) totalMedals++;
@@ -419,6 +438,10 @@ void Pet::hatch() {
   bondToday = 0;
   medals = 0;
   newMedal = 0;
+  xpBonus = 0;       // la XP de combate y la mejor oleada tambien son del individuo
+  petBestWave = 0;
+  learnedMove = -1;
+  movesLv = 0;
   nick[0] = 0;
   registerSpecies(speciesId);  // criado = registrado en la pokedex
   checkMedals();     // por si nace ya en forma final (legendario)
@@ -488,6 +511,94 @@ void Pet::feedCandy() {
   weight = clamp100(weight + 12);  // las chuches pasan factura
   eatUntil = millis() + EAT_ANIM_MS;
   registerCare();
+  save();
+}
+
+void Pet::feedDonut() {
+  if (!lovesDonuts()) { feedCandy(); return; }  // solo la linea de Bumpy los adora
+  if (ceremony != CER_NONE || sleeping) return;
+  fullness = clamp100(fullness + 30);
+  joy = clamp100(joy + 30);
+  weight = clamp100(weight + 6);   // un capricho, pero menos que una chuche
+  eatUntil = millis() + EAT_ANIM_MS;
+  heartUntil = millis() + EAT_ANIM_MS + HEART_MS;
+  donutUntil = millis() + EAT_ANIM_MS + HEART_MS;
+  addBond(3);
+  registerCare();
+  save();
+}
+
+// memoria: cada ronda superada concentra (entrena la DEF)
+uint8_t Pet::memoryResult(uint16_t rounds) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  uint8_t gain = rounds / 2;
+  if (gain > 15) gain = 15;
+  uint8_t antes = trDef;
+  uint16_t v = (uint16_t)trDef + gain;
+  trDef = v > 100 ? 100 : (uint8_t)v;
+  gain = trDef - antes;
+  joy = clamp100(joy + 5 + (rounds > 10 ? 25 : rounds * 2));
+  energy = dropTo(energy, 6, 5);
+  if (rounds >= 5) heartUntil = millis() + HEART_MS;
+  if (rounds > memHi) memHi = rounds;
+  addBond(2);
+  registerCare();
+  save();
+  return gain;
+}
+
+void Pet::addXp(uint32_t minutes) {
+  if (isEgg()) return;
+  xpBonus += minutes;
+  if (xpBonus > 7UL * 24 * 60) xpBonus = 7UL * 24 * 60;  // tope: una semana de XP extra
+  checkMedals();
+}
+
+bool Pet::canDailyBattle() const {
+  if (isEgg() || sleeping || ceremony != CER_NONE || tooTiredToBattle()) return false;
+  uint32_t d = today();
+  return d == 0 || d != lastBattleDay;  // sin reloj no hay limite diario
+}
+
+void Pet::dailyBattleResult(bool won) {
+  if (isEgg() || ceremony != CER_NONE) return;
+  uint32_t d = today();
+  // la racha es de dias seguidos ganando: un dia sin combatir la rompe
+  if (d && lastBattleDay && d != lastBattleDay + 1 && d != lastBattleDay) winStreak = 0;
+  if (d) lastBattleDay = d;
+  energy = dropTo(energy, 10, 5);
+  if (won) {
+    winStreak++;
+    if (winStreak > bestWinStreak) bestWinStreak = winStreak;
+    battleWins++;
+    joy = clamp100(joy + 20);
+    heartUntil = millis() + HEART_MS;
+    addBond(4);
+    addXp(60);  // una hora de XP
+  } else {
+    winStreak = 0;
+    joy = clamp100(joy + 5);  // ha sido divertido igualmente
+  }
+  registerCare();
+  checkMedals();
+  save();
+}
+
+void Pet::startAdventure() {
+  energy = dropTo(energy, 15, 5);
+  save();
+}
+
+void Pet::adventureResult(uint16_t wavesCleared) {
+  if (isEgg() || ceremony != CER_NONE) return;
+  if (wavesCleared > advBest) advBest = wavesCleared;
+  if (wavesCleared > petBestWave) petBestWave = wavesCleared;
+  joy = clamp100(joy + 5 + (wavesCleared > 15 ? 35 : wavesCleared * 2));
+  if (wavesCleared >= 3) heartUntil = millis() + HEART_MS;
+  addBond(3);
+  addXp((uint32_t)wavesCleared * 10);  // 10 min de XP por oleada
+  registerCare();
+  checkMedals();
   save();
 }
 
@@ -620,6 +731,14 @@ void Pet::save() {
   prefs.putUShort("mstone", lastMilestone);
   prefs.putUShort("ghi", gameHi);
   prefs.putUShort("shi", strHi);
+  prefs.putUShort("mhi", memHi);
+  prefs.putUInt("xpb", xpBonus);
+  prefs.putUShort("wstk", winStreak);
+  prefs.putUShort("bwstk", bestWinStreak);
+  prefs.putUShort("bwin", battleWins);
+  prefs.putUInt("bday", lastBattleDay);
+  prefs.putUShort("advb", advBest);
+  prefs.putUShort("pbw", petBestWave);
   prefs.putString("nick", nick);
 }
 
@@ -672,6 +791,14 @@ void Pet::load() {
   lastMilestone = prefs.getUShort("mstone", 0);
   gameHi = prefs.getUShort("ghi", 0);
   strHi = prefs.getUShort("shi", 0);
+  memHi = prefs.getUShort("mhi", 0);
+  xpBonus = prefs.getUInt("xpb", 0);
+  winStreak = prefs.getUShort("wstk", 0);
+  bestWinStreak = prefs.getUShort("bwstk", 0);
+  battleWins = prefs.getUShort("bwin", 0);
+  lastBattleDay = prefs.getUInt("bday", 0);
+  advBest = prefs.getUShort("advb", 0);
+  petBestWave = prefs.getUShort("pbw", 0);
   prefs.getString("nick", nick, sizeof(nick));
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);

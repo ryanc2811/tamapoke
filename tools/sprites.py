@@ -499,6 +499,19 @@ def icon_candy():
     return g.rows()
 
 
+def icon_donut():
+    # donut de glaseado rosa: la comida favorita de la linea de Bumpy
+    g = G(16)
+    g.disk(8, 8.6, 6.4, 5.4, "c", "C")      # masa
+    g.disk(8, 7.8, 5.8, 4.4, 'p', 'P')      # glaseado
+    g.erase(8, 8.4, 1.5, 1.2)               # agujero
+    g.outline()
+    for x, y, c in ((5, 6, 'w'), (10, 5, 'f'), (11, 8, 'b'), (5, 9, 'f'), (9, 11, 'w'), (7, 5, 'b')):
+        if g.g[y][x] in 'pP':
+            g.px(x, y, c)
+    return g.rows()
+
+
 def icon_clean():
     g = G(16)
     g.disk(7, 10, 4.6, 4.4, 'b', 'B')
@@ -526,6 +539,7 @@ SPRITES = {
     "ICON_BERRY_B": icon_berry_blue(),
     "ICON_BERRY_G": icon_berry_green(),
     "ICON_CANDY": icon_candy(),
+    "ICON_DONUT": icon_donut(),
     "EGG": egg(),
     "POOP": poop(),
     "HEART": heart(),

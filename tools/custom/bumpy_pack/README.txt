@@ -1,14 +1,9 @@
-SHEEP STARTER — TPK2 ANIMATION ASSET PACK
+SHEEP STARTER — TPK2 ANIMATION ASSET PACK v2
 
-3 original evolution stages, 12 actions per stage, 207 frame entries.
-PNG strips use transparent backgrounds and consistent per-action frame dimensions. GIFs are previews; JSON records frame timings and action IDs.
+3 evolution stages, 12 actions each, 207 frame entries. Stage 1 and 2 use the revised action-specific artwork; stage 3 is unchanged from v1. Each frame preserves facial features as part of the complete pose. Small procedural movements, pose swaps and flame-tip movements create the animation; these are not fully hand-drawn frame-by-frame cycles.
 
-Each stage_N.bin uses the documented TamaPoke TPK2 layout: shared RGB565 palette, 0xFF transparency, action IDs 0–11, per-frame timings and row-major indexed pixels. Binary structure validated by parsing, not tested on physical hardware.
+PNG strips, GIF previews, animation timing JSON and TPK2 binaries are included. Revised artwork sheets are provided as source references. All binaries validated for action headers, palette indices, frame counts, dimensions and durations; physical hardware not tested.
 
-Integration: assign unused species IDs supported by your firmware build (do not overwrite existing species unless intended), name the files pNNN.bin under /mons/ and update the species/dex, evolution links, starter list and thumbnails. Upstream firmware uses uint8_t species IDs; forks may differ. The stock home behaviour scheduler does not automatically select Hop or Sit; firmware changes may be needed to trigger these.
+INSTALL: assign unused species IDs supported by your firmware, rename stage_N.bin to the appropriate pNNN.bin and copy to /mons/ on your SD card. If replacing a previously registered custom species, use its existing filename; back up originals first. New species also require firmware species/dex, evolution, starter list and thumbnail changes as appropriate. Upstream firmware uses uint8_t species IDs; forks may differ. Stock scheduler may not trigger Hop or Sit automatically.
 
-Art approach: these are pixel-edited and procedurally animated derivatives of the previous idle assets, not separately hand-drawn action poses; sleep and sit use compressed poses, walking uses lower-body articulation and mirrored directions. The final evolution retains the original prior sprite silhouette.
-
-References:
-https://github.com/socquique/TamaPoke/blob/main/tools/pack_pmd.py
-https://github.com/socquique/TamaPoke/blob/main/sdmon.h
+References: https://github.com/socquique/TamaPoke/blob/main/tools/pack_pmd.py and https://github.com/socquique/TamaPoke/blob/main/sdmon.h

@@ -9,8 +9,8 @@ SRC_DIR  := ..
 BUILD    := build
 BIN      := $(BUILD)/tamapoke_tests
 
-SOURCES := main.cpp shim/shim.cpp test_pet.cpp test_dex.cpp test_i18n.cpp test_blit.cpp test_batcurve.cpp test_power.cpp test_bootbutton.cpp test_screenlock.cpp test_trainingtouch.cpp test_halfscale.cpp test_clockzone.cpp test_btpolicy.cpp test_btheap.cpp \
-           $(SRC_DIR)/pet.cpp $(SRC_DIR)/i18n.cpp $(SRC_DIR)/screenlock.cpp $(SRC_DIR)/trainingtouch.cpp $(SRC_DIR)/clockzone.cpp
+SOURCES := main.cpp shim/shim.cpp test_pet.cpp test_dex.cpp test_i18n.cpp test_blit.cpp test_batcurve.cpp test_power.cpp test_bootbutton.cpp test_screenlock.cpp test_trainingtouch.cpp test_halfscale.cpp test_clockzone.cpp test_btpolicy.cpp test_btheap.cpp test_battle.cpp \
+           $(SRC_DIR)/pet.cpp $(SRC_DIR)/battle.cpp $(SRC_DIR)/i18n.cpp $(SRC_DIR)/screenlock.cpp $(SRC_DIR)/trainingtouch.cpp $(SRC_DIR)/clockzone.cpp
 
 .PHONY: all run clean asan
 all: run

@@ -1,8 +1,8 @@
 {
   "Idle": {
     "action_id": 0,
-    "width": 37,
-    "height": 46,
+    "width": 44,
+    "height": 47,
     "frames": 6,
     "durations_ms": [
       200,
@@ -16,7 +16,7 @@
   },
   "WalkL": {
     "action_id": 1,
-    "width": 37,
+    "width": 40,
     "height": 46,
     "frames": 8,
     "durations_ms": [
@@ -33,7 +33,7 @@
   },
   "WalkR": {
     "action_id": 2,
-    "width": 37,
+    "width": 42,
     "height": 46,
     "frames": 8,
     "durations_ms": [
@@ -50,8 +50,8 @@
   },
   "Sleep": {
     "action_id": 3,
-    "width": 50,
-    "height": 39,
+    "width": 52,
+    "height": 41,
     "frames": 4,
     "durations_ms": [
       450,
@@ -63,8 +63,8 @@
   },
   "Eat": {
     "action_id": 4,
-    "width": 38,
-    "height": 46,
+    "width": 44,
+    "height": 48,
     "frames": 6,
     "durations_ms": [
       175,
@@ -78,8 +78,8 @@
   },
   "Hurt": {
     "action_id": 5,
-    "width": 38,
-    "height": 41,
+    "width": 46,
+    "height": 49,
     "frames": 5,
     "durations_ms": [
       90,
@@ -92,7 +92,7 @@
   },
   "Attack": {
     "action_id": 6,
-    "width": 54,
+    "width": 56,
     "height": 49,
     "frames": 7,
     "durations_ms": [
@@ -108,8 +108,8 @@
   },
   "Pose": {
     "action_id": 7,
-    "width": 46,
-    "height": 47,
+    "width": 48,
+    "height": 53,
     "frames": 4,
     "durations_ms": [
       180,
@@ -121,8 +121,8 @@
   },
   "Hop": {
     "action_id": 8,
-    "width": 38,
-    "height": 53,
+    "width": 44,
+    "height": 54,
     "frames": 7,
     "durations_ms": [
       120,
@@ -137,8 +137,8 @@
   },
   "Nod": {
     "action_id": 9,
-    "width": 35,
-    "height": 39,
+    "width": 48,
+    "height": 48,
     "frames": 5,
     "durations_ms": [
       160,
@@ -151,8 +151,8 @@
   },
   "DeepBreath": {
     "action_id": 10,
-    "width": 38,
-    "height": 49,
+    "width": 62,
+    "height": 52,
     "frames": 5,
     "durations_ms": [
       230,
@@ -166,7 +166,7 @@
   "Sit": {
     "action_id": 11,
     "width": 38,
-    "height": 36,
+    "height": 46,
     "frames": 4,
     "durations_ms": [
       250,

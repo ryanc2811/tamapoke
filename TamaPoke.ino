@@ -40,6 +40,8 @@
 #include "species.h"
 #include "dex.h"
 #include "pet.h"
+#include "battle.h"   // combates (edicion Love Ball)
+#include "memgame.h"  // juego de memoria
 #include "sdmon.h"
 #include "rtcbat.h"
 #include "batcurve.h"
@@ -218,6 +220,17 @@ uint16_t sackHits = 0;
 float sackShake = 0;
 uint8_t sackGain = 0;
 bool sackNewHi = false;
+uint32_t sackLastHit = 0;  // ultimo golpe: la mascota hace su animacion de ataque
+// edicion Love Ball: menu de juegos, memoria y combates (codigo mas abajo)
+uint32_t playMenuUntil = 0;  // menu Pelota / Memoria / Combate / Aventura abierto hasta
+bool memOpen = false;
+bool battleOpen = false;
+bool playMenuTap(int16_t x, int16_t y);
+void drawPlayMenu();
+void memoryTap(int16_t x, int16_t y);
+void renderMemory();
+void battleTap(int16_t x, int16_t y);
+void renderBattle();
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -863,7 +876,7 @@ PowerCtx powerCtx(uint32_t now) {
   c.screenOff = c.screenOff || screenLock.blank(now);
 #endif
   c.sleeping = pet.sleeping;
-  c.gameOpen = gameOpen || sackOpen;
+  c.gameOpen = gameOpen || sackOpen || memOpen || battleOpen;
   c.usb = usbPresent();
   c.charging = batCharging();
   c.batPct = batPercent();
@@ -1167,6 +1180,7 @@ void drainTrainingTouch() {
         trainingBeforeDeadline(sackUntil, event.at)) {
       ++sackHits;
       sackShake = 16;
+      sackLastHit = millis();
     }
   }
   wasPressed = trainingCapture.down();
@@ -1272,7 +1286,8 @@ void handleTouch() {
     tXl = x;
     tYl = y;
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
-    if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && millis() - tStart > 3000 &&
+    if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
+        !battleOpen && !playMenuUntil && millis() - tStart > 3000 &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
       confirmUntil = millis() + 10000;
@@ -1296,7 +1311,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || galleryOpen || kbOpen || sackOpen || pet.ceremony) return;
+  if (gameOpen || galleryOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1313,7 +1328,7 @@ void onSwipeV(int dir) {
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || kbOpen || clockOpen) return;
+  if (gameOpen || kbOpen || clockOpen || memOpen || battleOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar entre las 4 paginas
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
@@ -1387,6 +1402,14 @@ void onTap(int16_t x, int16_t y) {
     gameTap(x, y);
     return;
   }
+  if (memOpen) {
+    memoryTap(x, y);
+    return;
+  }
+  if (battleOpen) {
+    battleTap(x, y);
+    return;
+  }
   if (choiceKind) {          // dialogo de decision: boton accion (arriba) / mantener (abajo)
     bool b1 = (x >= 93 + UI_DX && x <= 373 + UI_DX && y >= 206 && y <= 258);  // accion
     bool b2 = (x >= 93 + UI_DX && x <= 373 + UI_DX && y >= 268 && y <= 320);  // mantener / quedaros
@@ -1407,14 +1430,20 @@ void onTap(int16_t x, int16_t y) {
     confirmUntil = 0;
     return;
   }
-  if (feedMenuUntil) {       // selector de comida
-    if (timeLeft(feedMenuUntil) && y >= 288 && y <= 352 && x >= 101 + UI_DX && x < 365 + UI_DX) {
-      int item = (x - 101 - UI_DX) / 66;
-      if (item == 3) pet.feedCandy();
+  if (feedMenuUntil) {       // selector de comida (+ donut para la linea de Bumpy)
+    int n = pet.lovesDonuts() ? 5 : 4, x0 = CX - n * 33 + 1;
+    if (timeLeft(feedMenuUntil) && y >= 288 && y <= 352 && x >= x0 && x < x0 + n * 66) {
+      int item = (x - x0) / 66;
+      if (item == 4) pet.feedDonut();
+      else if (item == 3) pet.feedCandy();
       else pet.feedBerry(item);
       sfxPlay(SFX_EAT);
     }
     feedMenuUntil = 0;
+    return;
+  }
+  if (playMenuUntil) {       // menu de juegos
+    playMenuTap(x, y);
     return;
   }
   if (pet.isEgg()) {
@@ -1442,7 +1471,7 @@ void onTap(int16_t x, int16_t y) {
       if (i == 0) {
         if (!pet.sleeping) feedMenuUntil = millis() + 6000;
       } else if (i == 1) {
-        startGame();
+        if (!pet.sleeping && !pet.isEgg()) playMenuUntil = millis() + 8000;  // pelota / memoria / combate / Aventura
       } else if (i == 2) {
         pet.toggleLight();
       } else {
@@ -1736,7 +1765,7 @@ void printT(const char *s) {
 // mientras su "clave" no cambie no se repintan ni se vuelcan por QSPI.
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
-  if (galleryOpen || gameOpen || sackOpen) return false;  // la galeria gestiona su propio repintado
+  if (galleryOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -1794,6 +1823,14 @@ bool render() {
   }
   if (galleryOpen) {
     renderGallery();
+    return true;
+  }
+  if (memOpen) {
+    renderMemory();
+    return true;
+  }
+  if (battleOpen) {
+    renderBattle();
     return true;
   }
   if (gameOpen) {
@@ -1887,13 +1924,21 @@ bool render() {
     if (!timeLeft(feedMenuUntil)) {
       feedMenuUntil = 0;
     } else {
-      gfx->fillRoundRect(101 + UI_DX, 288, 264, 64, 14, UI_WHITE);
-      gfx->drawRoundRect(101 + UI_DX, 288, 264, 64, 14, inkColor());
-      drawMap(SPR_ICON_FOOD, 16, 110 + UI_DX, 296, 3, false);
-      drawMap(SPR_ICON_BERRY_B, 16, 176 + UI_DX, 296, 3, false);
-      drawMap(SPR_ICON_BERRY_G, 16, 242 + UI_DX, 296, 3, false);
-      drawMap(SPR_ICON_CANDY, 16, 308 + UI_DX, 296, 3, false);
+      int n = pet.lovesDonuts() ? 5 : 4, x0 = CX - n * 33 + 1;
+      gfx->fillRoundRect(x0, 288, n * 66, 64, 14, UI_WHITE);
+      gfx->drawRoundRect(x0, 288, n * 66, 64, 14, inkColor());
+      drawMap(SPR_ICON_FOOD, 16, x0 + 9, 296, 3, false);
+      drawMap(SPR_ICON_BERRY_B, 16, x0 + 75, 296, 3, false);
+      drawMap(SPR_ICON_BERRY_G, 16, x0 + 141, 296, 3, false);
+      drawMap(SPR_ICON_CANDY, 16, x0 + 207, 296, 3, false);
+      if (n == 5) drawMap(SPR_ICON_DONUT, 16, x0 + 273, 296, 3, false);
     }
+  }
+
+  // menu de juegos
+  if (playMenuUntil) {
+    if (!timeLeft(playMenuUntil)) playMenuUntil = 0;
+    else drawPlayMenu();
   }
 
   // dialogo "soltar?" (pulsacion larga sobre el bicho)
@@ -2052,6 +2097,7 @@ void sackTap() {
   if (!timeLeft(sackUntil)) return;  // ya termino el tiempo
   sackHits++;
   sackShake = 16;  // sacude el saco
+  sackLastHit = millis();
 }
 
 void drawGameScene();  // prototipo (definida mas abajo)
@@ -2130,6 +2176,13 @@ void renderSack() {
   gfx->fillRoundRect(sx - 42, top, 84, 22, 18, C565(0x7e, 0x28, 0x28));   // tapa
   gfx->drawRoundRect(sx - 42, top, 84, 150, 26, ink);
   gfx->fillRect(sx - 42, top + 70, 84, 4, C565(0x7e, 0x28, 0x28));        // costura
+
+  // la mascota golpea el saco (animacion de ataque si la tiene)
+  if (pmd.loaded) {
+    uint32_t sinceHit = now - sackLastHit;
+    bool atk = pmd.has(PMD_ATTACK) && sackLastHit && sinceHit < pmdActTotalMs(pmd.acts[PMD_ATTACK]);
+    drawPmdAct(atk ? PMD_ATTACK : PMD_IDLE, CX - 132, 240, atk ? sinceHit : now, !atk, false, 2);
+  }
 
   // contador de golpes
   char buf[8];
@@ -2278,6 +2331,595 @@ void renderGame() {
 
   flushUI();
 }
+
+// =====================================================================
+// edicion Love Ball: menu de juegos, memoria, combates (diario y Aventura)
+// =====================================================================
+
+static const char *petDisplayName() {
+  return pet.nick[0] ? pet.nick : dexName(pet.speciesId);
+}
+
+// texto centrado que baja a talla 1 si no cabe en `maxW`
+static void printCenteredFit(const char *s, int y, int maxW, uint16_t col) {
+  uint8_t sz = textW(s, 2) > maxW ? 1 : 2;
+  gfx->setTextColor(col);
+  setSize(sz);
+  setCur(centerX(s, sz), y + (sz == 1 ? 4 : 0));
+  printT(s);
+}
+
+static void drawHpBar(int x, int y, int w, uint16_t hp, uint16_t maxHp, uint16_t ink) {
+  gfx->fillRoundRect(x, y, w, 12, 5, UI_TRACK);
+  int fw = maxHp ? (int)((uint32_t)w * hp / maxHp) : 0;
+  uint16_t col = (hp * 5 > maxHp * 2) ? UI_BAR_OK : (hp * 5 > maxHp) ? UI_BAR_WARN : UI_BAR_BAD;
+  if (fw > 2) gfx->fillRoundRect(x, y, fw, 12, 5, col);
+  gfx->drawRoundRect(x, y, w, 12, 5, ink);
+}
+
+// ---------- menu de juegos (boton JUGAR) ----------
+// (playMenuUntil se declara arriba, con el resto del estado de la UI)
+#define PM_X0 (CX - 154)
+#define PM_Y0 138
+#define PM_CW 148
+#define PM_CH 100
+
+static void pmCell(int i, int &x, int &y) {
+  x = PM_X0 + (i % 2) * (PM_CW + 12);
+  y = PM_Y0 + (i / 2) * (PM_CH + 8);
+}
+
+void drawPlayMenu() {
+  gfx->fillRoundRect(PM_X0 - 10, PM_Y0 - 10, 2 * PM_CW + 32, 2 * PM_CH + 28, 16, UI_WHITE);
+  gfx->drawRoundRect(PM_X0 - 10, PM_Y0 - 10, 2 * PM_CW + 32, 2 * PM_CH + 28, 16, UI_INK);
+  bool dailyOk = pet.canDailyBattle();
+  bool tired = pet.tooTiredToBattle();
+  for (int i = 0; i < 4; i++) {
+    int x, y;
+    pmCell(i, x, y);
+    bool off = (i == 2 && !dailyOk) || (i == 3 && tired);
+    gfx->fillRoundRect(x, y, PM_CW, PM_CH, 12, off ? UI_TRACK : UI_BG_DAY);
+    gfx->drawRoundRect(x, y, PM_CW, PM_CH, 12, UI_INK);
+    int cx = x + PM_CW / 2;
+    if (i == 0) {
+      drawMap(SPR_ICON_PLAY, 16, cx - 24, y + 8, 3, false);
+    } else if (i == 1) {
+      drawMap(SPR_ICON_FOOD, 16, cx - 34, y + 6, 2, false);
+      drawMap(SPR_ICON_BERRY_B, 16, cx + 2, y + 6, 2, false);
+      drawMap(SPR_ICON_BERRY_G, 16, cx - 34, y + 30, 2, false);
+      drawMap(SPR_ICON_CANDY, 16, cx + 2, y + 30, 2, false);
+    } else if (i == 2) {
+      gfx->setTextColor(off ? 0x8410 : UI_BAR_BAD);
+      setSize(5);
+      setCur(cx - textW("VS", 5) / 2, y + 14);
+      printT("VS");
+    } else {  // bandera de Aventura
+      uint16_t c = off ? 0x8410 : C565(0xe0, 0x5a, 0x9a);
+      gfx->fillRect(cx - 20, y + 8, 5, 50, UI_INK);
+      gfx->fillTriangle(cx - 15, y + 8, cx - 15, y + 34, cx + 26, y + 21, c);
+    }
+    const char *lbl = T(i == 0 ? S_PLAY_BALL : i == 1 ? S_PLAY_MEMORY : i == 2 ? S_PLAY_BATTLE : S_PLAY_ADV);
+    if (i == 2 && !dailyOk) lbl = tired ? T(S_TOO_TIRED) : T(S_DONE_TODAY);
+    if (i == 3 && tired) lbl = T(S_TOO_TIRED);
+    uint8_t sz = textW(lbl, 2) > PM_CW - 8 ? 1 : 2;
+    gfx->setTextColor(off ? 0x8410 : UI_INK);
+    setSize(sz);
+    setCur(cx - textW(lbl, sz) / 2, y + 70 + (sz == 1 ? 4 : 0));
+    printT(lbl);
+  }
+}
+
+void startMemory();
+void startBattle(uint8_t mode);
+
+// devuelve true si el toque lo consumio el menu
+bool playMenuTap(int16_t x, int16_t y) {
+  if (!playMenuUntil) return false;
+  bool live = timeLeft(playMenuUntil);
+  playMenuUntil = 0;
+  if (!live) return true;
+  for (int i = 0; i < 4; i++) {
+    int cx, cy;
+    pmCell(i, cx, cy);
+    if (x < cx || x > cx + PM_CW || y < cy || y > cy + PM_CH) continue;
+    sfxPlay(SFX_TAP);
+    if (i == 0) startGame();
+    else if (i == 1) startMemory();
+    else if (i == 2) { if (pet.canDailyBattle()) startBattle(1); }
+    else if (!pet.tooTiredToBattle()) startBattle(2);
+    return true;
+  }
+  return true;
+}
+
+// ---------- juego de memoria (Simon con bayas) ----------
+MemGame mem;
+uint8_t memPhase = 0;        // 0 demostracion, 1 turno del jugador, 2 fin
+uint32_t memT0 = 0;          // inicio de la fase actual
+int8_t memLit = -1;          // pad iluminado por un toque
+uint32_t memLitUntil = 0;
+uint32_t memLastTap = 0;
+uint32_t memOverUntil = 0;
+uint8_t memGain = 0;
+bool memNewHi = false;
+static const int MEM_PX[4] = { CX - 82, CX + 82, CX - 82, CX + 82 };
+static const int MEM_PY[4] = { 168, 168, 300, 300 };
+#define MEM_R 58
+
+static uint16_t memColor(uint8_t i) {
+  static const uint16_t C[4] = { C565(0xe8, 0x50, 0x3a), C565(0x4f, 0x93, 0xc4), C565(0x58, 0xb8, 0x68),
+                                 C565(0xf0, 0x8a, 0xa4) };
+  return C[i & 3];
+}
+
+void startMemory() {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+  memOpen = true;
+  mem.start();
+  memPhase = 0;
+  memT0 = millis() + 600;  // un respiro antes de la primera demostracion
+  memLit = -1;
+  memOverUntil = 0;
+  memNewHi = false;
+}
+
+static void memFinish() {
+  memPhase = 2;
+  uint16_t r = mem.rounds();
+  memNewHi = r > pet.memHi;
+  memGain = pet.memoryResult(r);
+  sfxPlay(memNewHi && r > 0 ? SFX_MEDAL : SFX_LEVEL);
+  memOverUntil = millis() + 3800;
+}
+
+void memoryTap(int16_t x, int16_t y) {
+  if (memPhase == 2) return;
+  if (y < GAME_EXIT_Y) {  // abandonar: cuenta lo que llevaba
+    memFinish();
+    return;
+  }
+  if (memPhase != 1) return;
+  for (uint8_t i = 0; i < 4; i++) {
+    int dx = x - MEM_PX[i], dy = y - MEM_PY[i];
+    if (dx * dx + dy * dy > (MEM_R + 8) * (MEM_R + 8)) continue;
+    memLit = i;
+    memLitUntil = millis() + 220;
+    memLastTap = millis();
+    uint8_t r = mem.tap(i);
+    if (r == 0 || mem.over) {
+      memFinish();
+    } else {
+      sfxPlay(SFX_TAP);
+      if (r == 2) {  // ronda completa: la secuencia crece y se vuelve a mostrar
+        memPhase = 0;
+        memT0 = millis() + 700;
+      }
+    }
+    return;
+  }
+}
+
+void renderMemory() {
+  uint32_t now = millis();
+  drawGameScene();
+  bool night = sceneHour() < 6 || sceneHour() >= 20;
+  uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
+
+  if (memPhase == 2) {
+    if (!timeLeft(memOverUntil)) { memOpen = false; return; }
+    char b[48];
+    snprintf(b, sizeof(b), T(S_SCORE_FMT), mem.rounds());
+    gfx->setTextColor(ink);
+    setSize(4);
+    setCur(centerX(b, 4), 120);
+    printT(b);
+    char g[48];
+    snprintf(g, sizeof(g), T(S_DEF_GAIN_FMT), memGain);
+    gfx->setTextColor(0x4C98);
+    setSize(3);
+    setCur(centerX(g, 3), 180);
+    printT(g);
+    setSize(2);
+    if (memNewHi && mem.rounds() > 0) {
+      gfx->setTextColor(UI_BAR_WARN);
+      setCur(centerX(T(S_NEW_RECORD), 2), 226);
+      printT(T(S_NEW_RECORD));
+    } else {
+      char r[48];
+      snprintf(r, sizeof(r), T(S_RECORD_FMT), pet.memHi);
+      gfx->setTextColor(ink);
+      setCur(centerX(r, 2), 226);
+      printT(r);
+    }
+    if (pmd.loaded) drawPmdAct(pmd.has(PMD_POSE) && mem.rounds() >= 3 ? PMD_POSE : PMD_IDLE, CX, 380, now, true, false, 3);
+    flushUI();
+    return;
+  }
+
+  // demostracion: que pad se ilumina ahora
+  int8_t lit = -1;
+  if (memPhase == 0) {
+    if ((int32_t)(now - memT0) >= 0) {
+      uint32_t on = mem.stepOnMs(), step = on + mem.stepOffMs();
+      uint32_t t = now - memT0;
+      uint32_t i = t / step;
+      if (i < mem.len) {
+        if (t % step < on) {
+          lit = mem.seq[i];
+          static uint32_t lastBeep = 0;
+          if (now - lastBeep > step) { sfxPlay(SFX_TAP); lastBeep = now; }
+        }
+      } else if (t >= mem.len * step + 200) {
+        memPhase = 1;
+        memLastTap = now;
+      }
+    }
+  } else {
+    if (memLit >= 0 && timeLeft(memLitUntil)) lit = memLit;
+    if (now - memLastTap > 6000) { memFinish(); flushUI(); return; }  // se le acabo el tiempo
+  }
+
+  char rnd[40];
+  snprintf(rnd, sizeof(rnd), T(S_ROUND_FMT), (unsigned)mem.len);
+  gfx->setTextColor(ink);
+  setSize(3);
+  setCur(centerX(rnd, 3), 44);
+  printT(rnd);
+  const char *st = memPhase == 0 ? T(S_MEM_WATCH) : T(S_MEM_GO);
+  setSize(2);
+  setCur(centerX(st, 2), 84);
+  printT(st);
+
+  static const char *const *ICONS[4] = { SPR_ICON_FOOD, SPR_ICON_BERRY_B, SPR_ICON_BERRY_G, SPR_ICON_CANDY };
+  for (uint8_t i = 0; i < 4; i++) {
+    uint16_t c = memColor(i);
+    bool on = (lit == (int8_t)i);
+    gfx->fillCircle(MEM_PX[i], MEM_PY[i], MEM_R, on ? c : lerp565(c, night ? UI_BG_NIGHT : UI_BG_DAY, 10, 16));
+    gfx->drawCircle(MEM_PX[i], MEM_PY[i], MEM_R, ink);
+    if (on) {
+      gfx->drawCircle(MEM_PX[i], MEM_PY[i], MEM_R + 4, UI_WHITE);
+      gfx->drawCircle(MEM_PX[i], MEM_PY[i], MEM_R + 5, UI_WHITE);
+    }
+    drawMap(ICONS[i], 16, MEM_PX[i] - 24, MEM_PY[i] - 24, 3, false);
+  }
+  char rec[40];
+  snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.memHi);
+  gfx->setTextColor(ink);
+  setSize(2);
+  setCur(centerX(rec, 2), 384);
+  printT(rec);
+  flushUI();
+}
+
+// ---------- combates: desafio diario (1) y Aventura (2) ----------
+uint8_t battleMode = 0;
+Fighter bPet, bFoe;
+PmdMon foePmd;
+bool foeShiny = false;
+uint8_t bPhase = 0;          // 0 intro, 1 elegir, 2 animando, 3 premio (Aventura), 4 resultado
+uint16_t bWave = 1;          // oleada actual de Aventura
+uint8_t bRewards[3];
+bool bWon = false;
+uint32_t bT0 = 0, bResultUntil = 0;
+uint16_t bShowPetHp = 0, bShowFoeHp = 0;
+
+struct BStep {
+  char msg[96];
+  int8_t hit;        // indice del golpe que se anima (-1 = solo texto)
+  bool byPet;
+  uint16_t dur;
+  uint16_t petHp0, foeHp0, petHp1, foeHp1;
+};
+BStep bSteps[14];
+uint8_t bNSteps = 0, bStep = 0;
+bool bStepSfx = false;  // ya sono el golpe de este paso
+char bIntro[96];
+
+static const char *foeName() { return dexName(bFoe.dex); }
+
+static void spawnFoe() {
+  uint16_t lv = battleMode == 1 ? dailyFoeLevel(bPet.level) : waveFoeLevel(bPet.level, bWave);
+  bool boss = battleMode == 2 && isBossWave(bWave);
+  int16_t d = pickWild(lv, boss);
+  fighterWild(d, lv, boss, bFoe);
+  foeShiny = random(64) == 0;
+  foePmd.unload();
+  foePmd.load((uint8_t)d, foeShiny);
+  bShowFoeHp = bFoe.hp;
+  snprintf(bIntro, sizeof(bIntro), T(boss ? S_BOSS_FMT : S_WILD_FMT), foeName());
+  bPhase = 0;
+  bT0 = millis();
+  sfxPlay(boss ? SFX_EVOLVE : SFX_TAP);
+}
+
+void startBattle(uint8_t mode) {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+  battleMode = mode;
+  battleOpen = true;
+  fighterFromPet(pet, bPet);
+  bShowPetHp = bPet.hp;
+  bWave = 1;
+  bWon = false;
+  if (mode == 2) pet.startAdventure();
+  spawnFoe();
+}
+
+static void addStep(const char *msg, int8_t hit, bool byPet, uint16_t dur, uint16_t ph0, uint16_t fh0,
+                    uint16_t ph1, uint16_t fh1) {
+  if (bNSteps >= 14) return;
+  BStep &s = bSteps[bNSteps++];
+  strncpy(s.msg, msg, sizeof(s.msg) - 1);
+  s.msg[sizeof(s.msg) - 1] = 0;
+  s.hit = hit; s.byPet = byPet; s.dur = dur;
+  s.petHp0 = ph0; s.foeHp0 = fh0; s.petHp1 = ph1; s.foeHp1 = fh1;
+}
+
+static void buildSteps(const BattleTurn &t) {
+  bNSteps = 0;
+  bStep = 0;
+  bStepSfx = false;
+  uint16_t ph = bShowPetHp, fh = bShowFoeHp;
+  char m[96];
+  for (uint8_t i = 0; i < t.n; i++) {
+    const BattleHit &h = t.hit[i];
+    const char *att = h.byPet ? petDisplayName() : foeName();
+    const char *def = h.byPet ? foeName() : petDisplayName();
+    uint16_t nph = h.byPet ? h.actHpAfter : h.defHpAfter;
+    uint16_t nfh = h.byPet ? h.defHpAfter : h.actHpAfter;
+    snprintf(m, sizeof(m), T(S_USED_FMT), att, MOVE_TBL[h.move].name);
+    addStep(m, (int8_t)i, h.byPet, 1150, ph, fh, nph, nfh);
+    ph = nph; fh = nfh;
+    const MoveDef &mv = MOVE_TBL[h.move];
+    if (h.miss) addStep(T(S_MISSED), -1, h.byPet, 800, ph, fh, ph, fh);
+    else if (mv.power) {
+      if (h.eff == 0) addStep(T(S_NO_EFFECT), -1, h.byPet, 800, ph, fh, ph, fh);
+      else if (h.eff == 4) addStep(T(S_SUPER_EFF), -1, h.byPet, 850, ph, fh, ph, fh);
+      else if (h.eff == 1) addStep(T(S_NOT_VERY), -1, h.byPet, 850, ph, fh, ph, fh);
+      if (h.crit) addStep(T(S_CRIT), -1, h.byPet, 800, ph, fh, ph, fh);
+    }
+    if (h.statStage) {
+      static const StrId ST[3] = { S_STAT_ATK, S_STAT_DEF, S_STAT_SPE };
+      snprintf(m, sizeof(m), T(h.statStage > 0 ? S_STAT_UP_FMT : S_STAT_DOWN_FMT), h.statOnFoe ? def : att,
+               T(ST[h.stat % 3]));
+      addStep(m, -1, h.byPet, 850, ph, fh, ph, fh);
+    }
+    if (h.heal) {
+      snprintf(m, sizeof(m), T(S_HEALED_FMT), att);
+      addStep(m, -1, h.byPet, 800, ph, fh, ph, fh);
+    }
+    if (h.charmSaved) addStep(T(S_CHARM_SAVE), -1, h.byPet, 950, ph, fh, ph, fh);
+    if (h.hungOn) {
+      snprintf(m, sizeof(m), T(S_HUNG_ON_FMT), def);
+      addStep(m, -1, h.byPet, 1000, ph, fh, ph, fh);
+    }
+    if (h.faint) {
+      snprintf(m, sizeof(m), T(S_FAINTED_FMT), def);
+      addStep(m, -1, h.byPet, 1100, ph, fh, ph, fh);
+    }
+  }
+  bPhase = 2;
+  bT0 = millis();
+}
+
+static void battleEnd(bool won) {
+  bWon = won;
+  if (battleMode == 1) pet.dailyBattleResult(won);
+  else pet.adventureResult(bWave - 1);
+  sfxPlay(won ? SFX_MEDAL : SFX_LEVEL);
+  bPhase = 4;
+  bResultUntil = millis() + 4500;
+  foePmd.unload();
+}
+
+static void afterSteps() {
+  bShowPetHp = bPet.hp;
+  bShowFoeHp = bFoe.hp;
+  if (bFoe.hp == 0) {
+    if (battleMode == 1) { battleEnd(true); return; }
+    bWave++;                       // oleada superada: elegir premio
+    rewardChoices(bWave, bRewards);
+    bPhase = 3;
+    bT0 = millis();
+    sfxPlay(SFX_PLAY);
+    return;
+  }
+  if (bPet.hp == 0) { battleEnd(false); return; }
+  bPhase = 1;
+}
+
+#define BMV_X(i) ((i) % 2 ? CX + 4 : CX - 154)
+#define BMV_Y(i) (318 + ((i) / 2) * 46)
+#define RW_Y(i) (150 + (i) * 70)
+
+static const StrId RW_NAME[RW_COUNT] = { S_RW_POTION, S_RW_FULL, S_RW_ATK, S_RW_DEF,
+                                          S_RW_SPE, S_RW_MAXHP, S_RW_CHARM, S_RW_CANDY };
+
+void battleTap(int16_t x, int16_t y) {
+  if (bPhase == 4) { bResultUntil = millis(); return; }  // tocar cierra el resultado
+  if (bPhase == 3) {
+    for (uint8_t i = 0; i < 3; i++) {
+      if (x < CX - 150 || x > CX + 150 || y < RW_Y(i) || y > RW_Y(i) + 56) continue;
+      applyReward(bPet, bRewards[i]);
+      if (bRewards[i] == RW_CANDY) pet.addXp(30);
+      sfxPlay(SFX_EAT);
+      bShowPetHp = bPet.hp;
+      spawnFoe();
+      return;
+    }
+    return;
+  }
+  if (bPhase != 1) return;
+  if (y < GAME_EXIT_Y) {  // huir: en el diario cuenta como derrota
+    battleEnd(false);
+    return;
+  }
+  for (uint8_t i = 0; i < bPet.nMoves; i++) {
+    if (x < BMV_X(i) || x > BMV_X(i) + 150 || y < BMV_Y(i) || y > BMV_Y(i) + 40) continue;
+    sfxPlay(SFX_TAP);
+    BattleTurn t = battleTurn(bPet, bFoe, i);
+    buildSteps(t);
+    return;
+  }
+}
+
+static void drawFighter(PmdMon &m, bool isPet, int cx, int ground, uint32_t now, int8_t stepHit, bool stepByPet,
+                        uint32_t st) {
+  if (!m.loaded) return;
+  uint8_t act = PMD_IDLE;
+  int off = 0;
+  bool hidden = false;
+  if (bPhase == 2 && stepHit >= 0) {
+    bool attacking = (stepByPet == isPet);
+    if (attacking && st < 650) {
+      act = m.has(PMD_ATTACK) ? PMD_ATTACK : PMD_IDLE;
+      off = (int)(sinf(st * 3.1416f / 650.0f) * 22) * (isPet ? 1 : -1);
+    } else if (!attacking && st >= 380 && st < 950) {
+      act = m.has(PMD_HURT) ? PMD_HURT : PMD_IDLE;
+      hidden = ((st / 90) % 2) == 0;  // parpadeo del golpe
+    }
+  }
+  uint16_t hp = isPet ? bShowPetHp : bShowFoeHp;
+  if (hp == 0 && !(bPhase == 2)) act = m.has(PMD_SLEEP) ? PMD_SLEEP : PMD_IDLE;
+  if (!hidden) drawPmdActM(m, act, cx + off, ground, act == PMD_IDLE ? now : st, act == PMD_IDLE, false, 3);
+}
+
+void renderBattle() {
+  uint32_t now = millis();
+  drawGameScene();
+  bool night = sceneHour() < 6 || sceneHour() >= 20;
+  uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
+
+  // resultado final
+  if (bPhase == 4) {
+    if (!timeLeft(bResultUntil)) { battleOpen = false; return; }
+    const char *t1 = bWon ? T(S_YOU_WIN) : T(S_YOU_LOSE);
+    char l2[64] = "";
+    char l3[64] = "";
+    if (battleMode == 1) {
+      snprintf(l2, sizeof(l2), T(S_WIN_STREAK_FMT), pet.winStreak);
+      if (bWon) snprintf(l3, sizeof(l3), T(S_XP_GAIN_FMT), 60u);
+    } else {
+      t1 = T(S_PLAY_ADV);
+      snprintf(l2, sizeof(l2), T(S_RUN_OVER_FMT), (unsigned)(bWave - 1));
+      snprintf(l3, sizeof(l3), T(S_BEST_WAVE_FMT), pet.advBest);
+    }
+    gfx->setTextColor(bWon ? UI_BAR_WARN : ink);
+    setSize(4);
+    setCur(centerX(t1, 4), 96);
+    printT(t1);
+    printCenteredFit(l2, 160, 400, ink);
+    printCenteredFit(l3, 196, 400, battleMode == 1 ? 0x4C98 : ink);
+    if (pmd.loaded) drawPmdAct(bWon && pmd.has(PMD_POSE) ? PMD_POSE : PMD_IDLE, CX, 380, now, true, false, 3);
+    flushUI();
+    return;
+  }
+
+  // elegir premio entre oleadas (Aventura)
+  if (bPhase == 3) {
+    char w[48];
+    snprintf(w, sizeof(w), T(S_WAVE_FMT), (unsigned)(bWave - 1));
+    gfx->setTextColor(ink);
+    setSize(3);
+    setCur(centerX(w, 3), 60);
+    printT(w);
+    printCenteredFit(T(S_PICK_REWARD), 106, 400, ink);
+    for (uint8_t i = 0; i < 3; i++) {
+      gfx->fillRoundRect(CX - 150, RW_Y(i), 300, 56, 14, UI_WHITE);
+      gfx->drawRoundRect(CX - 150, RW_Y(i), 300, 56, 14, UI_INK);
+      const char *n = T(RW_NAME[bRewards[i] % RW_COUNT]);
+      gfx->setTextColor(UI_INK);
+      setSize(2);
+      setCur(centerX(n, 2), RW_Y(i) + 20);
+      printT(n);
+    }
+    drawHpBar(CX - 100, 372, 200, bPet.hp, bPet.maxHp, ink);
+    flushUI();
+    return;
+  }
+
+  // paso de animacion en curso
+  int8_t stepHit = -1;
+  bool stepByPet = false;
+  uint32_t st = now - bT0;
+  const char *msg = bIntro;
+  if (bPhase == 0) {
+    if (st > 1700) { bPhase = 1; }
+  } else if (bPhase == 2) {
+    if (bStep < bNSteps) {
+      BStep &s = bSteps[bStep];
+      stepHit = s.hit;
+      stepByPet = s.byPet;
+      msg = s.msg;
+      // la barra de PS baja durante el golpe
+      uint32_t a = st < 380 ? 0 : (st > 900 ? 520 : st - 380);
+      bShowPetHp = s.petHp0 + ((int32_t)s.petHp1 - s.petHp0) * (int32_t)a / 520;
+      bShowFoeHp = s.foeHp0 + ((int32_t)s.foeHp1 - s.foeHp0) * (int32_t)a / 520;
+      if (s.hit >= 0 && st >= 380 && !bStepSfx) { sfxPlay(SFX_PLAY); bStepSfx = true; }
+      if (st >= s.dur) {
+        bShowPetHp = s.petHp1;
+        bShowFoeHp = s.foeHp1;
+        bStep++;
+        bStepSfx = false;
+        bT0 = now;
+        st = 0;
+        if (bStep >= bNSteps) afterSteps();
+      }
+    } else {
+      afterSteps();
+    }
+  }
+
+  // cabecera: rival
+  char head[64];
+  snprintf(head, sizeof(head), T(S_NAME_FMT), foeShiny ? "*" : "", foeName(), bFoe.level);
+  printCenteredFit(head, 30, 300, bFoe.boss ? UI_BAR_BAD : ink);
+  drawHpBar(CX - 100, 54, 200, bShowFoeHp, bFoe.maxHp, ink);
+  if (battleMode == 2) {
+    char w[40];
+    snprintf(w, sizeof(w), T(S_WAVE_FMT), (unsigned)bWave);
+    gfx->setTextColor(ink);
+    setSize(1);
+    setCur(centerX(w, 1), 72);
+    printT(w);
+  }
+  drawFighter(foePmd, false, CX + 88, 196, now, stepHit, stepByPet, st);
+  drawFighter(pmd, true, CX - 92, 282, now, stepHit, stepByPet, st);
+
+  // la mascota: nombre, nivel y PS
+  char me[64];
+  snprintf(me, sizeof(me), T(S_NAME_FMT), pet.shiny ? "*" : "", petDisplayName(), bPet.level);
+  gfx->setTextColor(ink);
+  setSize(textW(me, 2) > 170 ? 1 : 2);
+  setCur(CX + 4, 214);
+  printT(me);
+  drawHpBar(CX + 4, 236, 160, bShowPetHp, bPet.maxHp, ink);
+  char hp[24];
+  snprintf(hp, sizeof(hp), "%u/%u", bShowPetHp, bPet.maxHp);
+  setSize(2);
+  setCur(CX + 4, 254);
+  printT(hp);
+
+  // mensaje
+  if (bPhase != 1) printCenteredFit(msg, 292, 420, ink);
+  else printCenteredFit(T(S_TAP_TOP_RUN), 292, 420, 0x8410);
+
+  // botones de movimiento (solo al elegir)
+  if (bPhase == 1) {
+    for (uint8_t i = 0; i < bPet.nMoves; i++) {
+      const MoveDef &mv = MOVE_TBL[bPet.moves[i]];
+      uint16_t col = TYPE_COL[mv.type % NUM_TYPES];
+      gfx->fillRoundRect(BMV_X(i), BMV_Y(i), 150, 40, 10, col);
+      gfx->drawRoundRect(BMV_X(i), BMV_Y(i), 150, 40, 10, UI_INK);
+      uint8_t sz = textW(mv.name, 2) > 142 ? 1 : 2;
+      gfx->setTextColor(UI_WHITE);
+      setSize(sz);
+      setCur(BMV_X(i) + 75 - textW(mv.name, sz) / 2, BMV_Y(i) + (sz == 2 ? 13 : 17));
+      printT(mv.name);
+    }
+  }
+  flushUI();
+}
+// ======================= fin edicion Love Ball =======================
 
 // ---------- ficha del bicho (deslizar vertical) ----------
 
@@ -2510,13 +3152,17 @@ void drawCelebration() {
   const char *l1 = nullptr, *l2 = nullptr;
   // 32 y no 20: "%u にちれんぞく！" ya pasa de 20 con una sola cifra, y snprintf
   // cortaba a mitad de un caracter de 3 bytes.
-  char buf[32];
+  char buf[64];
   if (pet.showMedal()) {
     for (int i = 0; i < MED_COUNT; i++)
       if (pet.newMedal & (1 << i)) { l2 = medalName(i); break; }
     l1 = T(S_MEDAL_BANNER);
   } else if (pet.showMilestone()) {
     snprintf(buf, sizeof(buf), T(S_STREAK_DAYS_FMT), pet.streak);
+    l1 = T(S_GREAT);
+    l2 = buf;
+  } else if (pet.showLearned()) {
+    snprintf(buf, sizeof(buf), T(S_LEARNED_FMT), MOVE_TBL[pet.learnedMove % NUM_MOVES].name);
     l1 = T(S_GREAT);
     l2 = buf;
   }
@@ -2637,7 +3283,7 @@ void renderCardMedals() {
   printT(head);
 
   for (int i = 0; i < MED_COUNT; i++) {
-    int x = 28 + UI_DX + (i % 2) * 206, y = 104 + (i / 2) * 54;
+    int x = 28 + UI_DX + (i % 2) * 206, y = 92 + (i / 2) * 50;
     bool g = pet.hasMedal(1 << i);
     gfx->fillRoundRect(x, y, 196, 44, 10, g ? UI_BAR_OK : UI_TRACK);
     if (g) {  // marca de conseguida
@@ -3515,6 +4161,7 @@ const char *statusMsg() {
   if (bathUntil) return "Splish splash!";  // onomatopeya universal
   if (pet.sleeping) return "Zzz...";
   if (pet.eating()) return T(S_EATING);
+  if (pet.showDonutLove()) return T(S_LOVES_DONUT);
   if (pet.showHeart()) return T(S_LIKES);
   if (pet.fullness < 25) return T(S_HUNGRY);
   if (pet.hygiene < 25) return T(S_NEEDS_BATH);

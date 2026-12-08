@@ -1,8 +1,8 @@
 {
   "Idle": {
     "action_id": 0,
-    "width": 29,
-    "height": 36,
+    "width": 34,
+    "height": 39,
     "frames": 6,
     "durations_ms": [
       200,
@@ -16,8 +16,8 @@
   },
   "WalkL": {
     "action_id": 1,
-    "width": 29,
-    "height": 36,
+    "width": 34,
+    "height": 39,
     "frames": 8,
     "durations_ms": [
       105,
@@ -33,8 +33,8 @@
   },
   "WalkR": {
     "action_id": 2,
-    "width": 29,
-    "height": 36,
+    "width": 38,
+    "height": 39,
     "frames": 8,
     "durations_ms": [
       105,
@@ -50,8 +50,8 @@
   },
   "Sleep": {
     "action_id": 3,
-    "width": 44,
-    "height": 35,
+    "width": 40,
+    "height": 33,
     "frames": 4,
     "durations_ms": [
       450,
@@ -63,8 +63,8 @@
   },
   "Eat": {
     "action_id": 4,
-    "width": 30,
-    "height": 35,
+    "width": 34,
+    "height": 39,
     "frames": 6,
     "durations_ms": [
       175,
@@ -78,8 +78,8 @@
   },
   "Hurt": {
     "action_id": 5,
-    "width": 32,
-    "height": 35,
+    "width": 38,
+    "height": 39,
     "frames": 5,
     "durations_ms": [
       90,
@@ -92,7 +92,7 @@
   },
   "Attack": {
     "action_id": 6,
-    "width": 48,
+    "width": 54,
     "height": 38,
     "frames": 7,
     "durations_ms": [
@@ -108,8 +108,8 @@
   },
   "Pose": {
     "action_id": 7,
-    "width": 38,
-    "height": 36,
+    "width": 34,
+    "height": 41,
     "frames": 4,
     "durations_ms": [
       180,
@@ -121,8 +121,8 @@
   },
   "Hop": {
     "action_id": 8,
-    "width": 32,
-    "height": 43,
+    "width": 34,
+    "height": 48,
     "frames": 7,
     "durations_ms": [
       120,
@@ -137,8 +137,8 @@
   },
   "Nod": {
     "action_id": 9,
-    "width": 29,
-    "height": 33,
+    "width": 38,
+    "height": 39,
     "frames": 5,
     "durations_ms": [
       160,
@@ -151,8 +151,8 @@
   },
   "DeepBreath": {
     "action_id": 10,
-    "width": 30,
-    "height": 37,
+    "width": 40,
+    "height": 41,
     "frames": 5,
     "durations_ms": [
       230,
@@ -166,7 +166,7 @@
   "Sit": {
     "action_id": 11,
     "width": 30,
-    "height": 27,
+    "height": 38,
     "frames": 4,
     "durations_ms": [
       250,

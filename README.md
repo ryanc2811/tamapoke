@@ -9,6 +9,15 @@
 > uses Hop and Sit. The UI has a Love Ball look: a pink Love Ball icon and minigame ball, pink-spotted eggs
 > and pale-pink menus. Gen 2 data comes from `tools/gen_gen2.py`, which reads PokeAPI's CSVs on GitHub.
 > `.github/workflows/pages.yml` builds the firmware and publishes the web installer to GitHub Pages.
+>
+> **Play menu (Play button):** Ball (the original keep-up game), **Memory** (Simon-says with berries; trains DEF),
+> **Battle** (a once-a-day wild challenge) and **Adventure** (PokeRogue-style waves with a 1-of-3 reward pick
+> between waves and a boss every 10th wave). Battles are turn-based with real movesets. Each species learns
+> moves from its type as it levels up and keeps the last 4, with the Gen 2 type chart (`tools/gen_moves.py` →
+> `moves.h`). Care matters: a hungry or tired pet hits weaker, a happy one lands more critical hits, and a high
+> bond can let it hang on at 1 HP. Wins give joy, bond, bonus XP (it levels up sooner without shortening its
+> life), a daily win streak and two new medals. The Bumpy line also loves **donuts** (an extra food), and pets
+> use their Attack animation on the punching bag. Battle logic is host-tested in `test/test_battle.cpp`.
 
 
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://socquique.github.io/TamaPoke/web/)
