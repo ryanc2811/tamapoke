@@ -31,7 +31,7 @@ struct BattleHit {
   uint8_t move = 0;
   uint16_t dmg = 0;         // dano hecho al otro
   uint16_t heal = 0;        // PS recuperados por quien actua
-  uint8_t eff = 2;          // 0 inmune, 1 poco eficaz, 2 normal, 4 muy eficaz
+  uint8_t eff = 2;          // 0 casi inmune (x0.25), 1 poco eficaz, 2 normal, 4 muy eficaz
   bool miss = false, crit = false;
   bool faint = false;       // el defensor se debilito
   bool hungOn = false;      // el defensor aguanto con 1 PS (vinculo)
@@ -72,8 +72,16 @@ BattleTurn battleTurn(Fighter &pet, Fighter &foe, uint8_t petSlot);
 uint16_t dailyFoeLevel(uint16_t petLevel);
 uint16_t waveFoeLevel(uint16_t petLevel, uint16_t wave);
 bool isBossWave(uint16_t wave);
-int16_t pickWild(uint16_t level, bool boss);
+int16_t pickWild(uint16_t level, bool boss, uint16_t maxBst = 0);
+// suma de estadisticas base (PS+ATK+DEF+VEL) de una especie
+uint16_t dexBst(int16_t dex);
+// tope de fuerza de los rivales de Aventura: cerca de tu especie al principio,
+// mas fuertes a medida que avanzas (0 = sin tope)
+uint16_t waveMaxBst(int16_t petDex, uint16_t wave);
 
 // recompensas: 3 distintas para la oleada y su efecto
 void rewardChoices(uint16_t wave, uint8_t out[3]);
 void applyReward(Fighter &pet, uint8_t rw);
+// tras superar una oleada de Aventura se recupera un 25% de PS (un respiro),
+// o la mitad si la siguiente es de jefe
+void waveClearedHeal(Fighter &pet, uint16_t nextWave);

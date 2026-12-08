@@ -2620,7 +2620,7 @@ static const char *foeName() { return dexName(bFoe.dex); }
 static void spawnFoe() {
   uint16_t lv = battleMode == 1 ? dailyFoeLevel(bPet.level) : waveFoeLevel(bPet.level, bWave);
   bool boss = battleMode == 2 && isBossWave(bWave);
-  int16_t d = pickWild(lv, boss);
+  int16_t d = pickWild(lv, boss, battleMode == 2 ? waveMaxBst(bPet.dex, bWave) : 0);
   fighterWild(d, lv, boss, bFoe);
   foeShiny = random(64) == 0;
   foePmd.unload();
@@ -2716,7 +2716,9 @@ static void afterSteps() {
   bShowFoeHp = bFoe.hp;
   if (bFoe.hp == 0) {
     if (battleMode == 1) { battleEnd(true); return; }
-    bWave++;                       // oleada superada: elegir premio
+    bWave++;                       // oleada superada: un respiro y elegir premio
+    waveClearedHeal(bPet, bWave);
+    bShowPetHp = bPet.hp;
     rewardChoices(bWave, bRewards);
     bPhase = 3;
     bT0 = millis();

@@ -66,7 +66,7 @@ void fighterWild(int16_t dex, uint16_t level, bool boss, Fighter &f) {
   f.boss = boss;
   const DexEntry &d = DEX_TBL[dex];
   f.maxHp = fighterHp(d.bHp, 100, f.level);
-  if (boss) f.maxHp = f.maxHp * 13 / 10;
+  if (boss) f.maxHp = f.maxHp * 23 / 20;  // jefe: +15% PS
   f.hp = f.maxHp;
   f.atk = d.bAtk + f.level;
   f.def = d.bDef + f.level;
@@ -94,10 +94,13 @@ uint16_t baseDamage(const Fighter &a, const Fighter &d, uint8_t move) {
   uint32_t dmg = ((2 * (uint32_t)a.level / 5 + 2) * m.power * atk / def) / 50 + 2;
   if (m.type == a.type && m.type != TY_NORMAL) dmg = dmg * 3 / 2;  // mismo tipo (STAB)
   if (a.type == TY_NORMAL && m.type == TY_NORMAL) dmg = dmg * 3 / 2;
-  dmg = dmg * typeEff(m.type, d.type) / 2;
+  // inmunidad suavizada a x0.25: con un solo Pokemon por bando, un fantasma
+  // contra un normal se quedaba sin poder herirse nunca y el combate no acababa
+  uint8_t e = typeEff(m.type, d.type);
+  dmg = e ? dmg * e / 2 : dmg / 4;
   dmg = dmg * a.careDmgPct / 100;
   if (dmg > 999) dmg = 999;
-  if (dmg == 0 && typeEff(m.type, d.type) > 0) dmg = 1;
+  if (dmg == 0) dmg = 1;
   return (uint16_t)dmg;
 }
 
@@ -149,7 +152,7 @@ static void doMove(Fighter &a, Fighter &d, uint8_t move, BattleHit &h) {
     uint32_t dmg = baseDamage(a, d, move);
     if (h.eff && random(a.critOdds ? a.critOdds : 16) == 0) { h.crit = true; dmg = dmg * 3 / 2; }
     dmg = dmg * (85 + random(16)) / 100;
-    if (h.eff && dmg == 0) dmg = 1;
+    if (dmg == 0) dmg = 1;  // siempre hace algo: ningun combate se atasca
     if (dmg >= d.hp) {
       if (d.charm) {               // amuleto: se gasta y deja 1 PS
         d.charm = false;
@@ -194,29 +197,48 @@ uint16_t dailyFoeLevel(uint16_t petLevel) {
   return v < 2 ? 2 : (uint16_t)v;
 }
 
+// Aventura: se lucha con un solo Pokemon y los PS se arrastran entre oleadas,
+// asi que la curva empieza bastante por debajo de tu nivel y sube despacio
+// (+3 niveles cada 5 oleadas: tu nivel se alcanza hacia la oleada 17). Los
+// jefes, solo un poco mas fuertes.
 uint16_t waveFoeLevel(uint16_t petLevel, uint16_t wave) {
-  int v = (int)petLevel - 6 + (int)wave * 2 / 3;
-  if (isBossWave(wave)) v += 4;
+  int v = (int)petLevel - 10 + (int)wave * 3 / 5;
+  if (isBossWave(wave)) v += 2;
   return v < 2 ? 2 : (v > 250 ? 250 : (uint16_t)v);
 }
 
 bool isBossWave(uint16_t wave) { return wave > 0 && wave % 10 == 0; }
 
-int16_t pickWild(uint16_t level, bool boss) {
+uint16_t dexBst(int16_t dex) {
+  if (dex < 1 || dex > DEX_COUNT) return 0;
+  const DexEntry &d = DEX_TBL[dex];
+  return (uint16_t)d.bHp + d.bAtk + d.bDef + d.bSpe;
+}
+
+uint16_t waveMaxBst(int16_t petDex, uint16_t wave) {
+  // oleada 1: hasta el 85% de tu especie; +2% por oleada; los jefes +5%
+  uint32_t pct = 85 + (uint32_t)wave * 2;
+  if (isBossWave(wave)) pct += 5;
+  if (pct > 160) pct = 160;
+  return (uint16_t)((uint32_t)dexBst(petDex) * pct / 100);
+}
+
+int16_t pickWild(uint16_t level, bool boss, uint16_t maxBst) {
   // candidatos: especies oficiales que pueden existir a ese nivel; las
   // legendarias solo como jefe a partir de nivel 40; los jefes prefieren formas
   // finales o raras
   int16_t cand[DEX_COUNT];
   int n = 0;
-  for (int pass = 0; pass < 2 && n == 0; pass++) {
+  for (int pass = 0; pass < 3 && n == 0; pass++) {
     for (int16_t d = 1; d <= DEX_COUNT; d++) {
+      if (maxBst && pass < 2 && dexBst(d) > maxBst) continue;  // ultimo pase: sin tope
 #ifdef DEX_CUSTOM_FIRST
       if (d >= DEX_CUSTOM_FIRST) continue;  // Bumpy no sale de salvaje
 #endif
       if (DEX_MIN_LV[d] > level) continue;
       bool legend = DEX_TBL[d].rarity == R_LEGENDARIO;
       if (legend && !(boss && level >= 40)) continue;
-      if (boss && pass == 0) {
+      if (boss && pass == 0 && !maxBst) {  // jefe sin tope: prefiere formas finales o raras
         bool strong = legend || DEX_TBL[d].evolvesTo == 0 || DEX_TBL[d].rarity == R_RARO;
         if (!strong) continue;
       }
@@ -228,7 +250,7 @@ int16_t pickWild(uint16_t level, bool boss) {
 
 void rewardChoices(uint16_t wave, uint8_t out[3]) {
   // pesos: pocion y mejoras comunes; cura total, amuleto y caramelo raros
-  static const uint8_t W[RW_COUNT] = { 30, 8, 16, 16, 14, 12, 4, 8 };
+  static const uint8_t W[RW_COUNT] = { 34, 12, 15, 15, 12, 12, 5, 8 };
   uint8_t c = 0;
   for (int guard = 0; c < 3 && guard < 200; guard++) {
     int total = 0;
@@ -244,6 +266,12 @@ void rewardChoices(uint16_t wave, uint8_t out[3]) {
     if (!dup) out[c++] = pick;
   }
   for (; c < 3; c++) out[c] = (uint8_t)(c == 0 ? RW_POTION : c == 1 ? RW_ATK : RW_DEF);
+}
+
+void waveClearedHeal(Fighter &p, uint16_t nextWave) {
+  // antes de un jefe, un descanso mas largo (la mitad de los PS)
+  uint16_t h = isBossWave(nextWave) ? p.maxHp / 2 : p.maxHp / 4, room = p.maxHp - p.hp;
+  p.hp += h < room ? h : room;
 }
 
 void applyReward(Fighter &p, uint8_t rw) {

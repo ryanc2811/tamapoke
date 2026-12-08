@@ -142,6 +142,58 @@ TEST(battle, recompensas_distintas_y_validas) {
 TEST(battle, las_oleadas_suben_y_cada_diez_hay_jefe) {
   CHECK(isBossWave(10) && isBossWave(20) && !isBossWave(9) && !isBossWave(0));
   CHECK(waveFoeLevel(30, 20) > waveFoeLevel(30, 2));
+  // curva suave: las primeras oleadas van bien por debajo de tu nivel
+  CHECK(waveFoeLevel(30, 1) <= 22);
+  CHECK(waveFoeLevel(30, 9) < 30);
+}
+
+TEST(battle, superar_una_oleada_cura_un_poco) {
+  Fighter f;
+  fighterWild(1, 20, false, f);
+  f.hp = 1;
+  waveClearedHeal(f, 3);
+  CHECK_EQ(f.hp, (uint16_t)(1 + f.maxHp / 4));
+  f.hp = 1;
+  waveClearedHeal(f, 10);  // antes del jefe: la mitad
+  CHECK_EQ(f.hp, (uint16_t)(1 + f.maxHp / 2));
+  f.hp = f.maxHp;
+  waveClearedHeal(f, 4);
+  CHECK_EQ(f.hp, f.maxHp);
+}
+
+// simulacion: una mascota media (nivel 20, buen cuidado, eligiendo su mejor
+// movimiento y cogiendo pociones) tiene que pasar de la oleada 5 casi siempre
+TEST(battle, la_aventura_no_es_un_muro_al_empezar) {
+  int reached5 = 0;
+  for (int seed = 1; seed <= 60; seed++) {
+    randomSeed(seed);
+    Fighter pet;
+    fighterWild(5, 20, false, pet);  // CHARMELEON 20
+    pet.isPet = true;
+    uint16_t wave = 1;
+    while (pet.hp && wave < 30) {
+      Fighter foe;
+      int turns = 0;
+      fighterWild(pickWild(waveFoeLevel(20, wave), isBossWave(wave), waveMaxBst(5, wave)), waveFoeLevel(20, wave), isBossWave(wave), foe);
+      while (pet.hp && foe.hp) {
+        uint8_t best = 0;
+        uint16_t bd = 0;
+        for (uint8_t i = 0; i < pet.nMoves; i++) {
+          uint16_t d = baseDamage(pet, foe, pet.moves[i]);
+          if (d > bd) { bd = d; best = i; }
+        }
+        battleTurn(pet, foe, best);
+        if (++turns > 300) break;
+      }
+      if (!pet.hp) break;
+      wave++;
+      waveClearedHeal(pet, wave);
+      applyReward(pet, RW_POTION);
+    }
+    if (wave > 5) reached5++;
+  }
+  // sin entrenar ni elegir mejoras (solo pociones): al menos 2 de cada 3 partidas
+  CHECK_MSG(reached5 >= 40, "demasiado dificil: pocas partidas pasan de la oleada 5");
 }
 
 TEST(petbattle, el_cuidado_cuenta_en_combate) {
