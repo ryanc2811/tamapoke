@@ -929,13 +929,17 @@ TEST(offline, menos_de_dos_minutos_no_hace_nada) {
   CHECK_EQ(p.fullness, (uint8_t)80);
 }
 
-TEST(offline, el_huevo_eclosiona_en_tu_ausencia) {
+// Navidad: el huevo ya no eclosiona con la placa apagada (se ve nacer)
+TEST(offline, el_huevo_espera_a_que_vuelvas) {
   Pet p;
   makePet(p, 4);
   p.newEgg();  // ya hay pokedex: no pide inicial
   CHECK(!p.awaitingStarter());
   p.setClock(1000u * 86400);
   p.syncClock(1000u * 86400 + 600);  // 10 minutos
+  CHECK(p.isEgg());
+  CHECK_EQ(p.ageMinutes, (uint32_t)0);
+  advance(p, 3);  // encendida si eclosiona sola
   CHECK(!p.isEgg());
   CHECK_RANGE(p.speciesId, (int16_t)1, (int16_t)DEX_COUNT);
 }

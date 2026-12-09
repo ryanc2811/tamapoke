@@ -4,6 +4,7 @@
   python3 tools/send_sd.py                  # envia tools/sdcard/mons/*.bin
   python3 tools/send_sd.py --port /dev/cu.usbmodem101
   python3 tools/send_sd.py --ls             # lista lo que hay en la SD
+  python3 tools/send_sd.py --letters tools/sdcard/letters.txt   # solo las cartas
 """
 import argparse
 import glob
@@ -35,6 +36,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port')
     ap.add_argument('--ls', action='store_true')
+    ap.add_argument('--letters', help='envia solo este fichero de cartas (mons/letters.txt)')
     args = ap.parse_args()
 
     port = args.port or find_port()
@@ -48,13 +50,19 @@ def main():
         wait_line(ser, 'DONE', 5)
         return
 
-    files = sorted(glob.glob(os.path.join(os.path.dirname(__file__), 'sdcard', 'mons', '*.bin')))
-    if not files:
-        sys.exit("no hay .bin; ejecuta antes tools/pack_pmd.py")
+    if args.letters:
+        files = [(args.letters, 'mons/letters.txt')]
+    else:
+        files = sorted(glob.glob(os.path.join(os.path.dirname(__file__), 'sdcard', 'mons', '*.bin')))
+        if not files:
+            sys.exit("no hay .bin; ejecuta antes tools/pack_pmd.py")
+        files = [(p, f"mons/{os.path.basename(p)}") for p in files]
+        letters = os.path.join(os.path.dirname(__file__), 'sdcard', 'letters.txt')
+        if os.path.exists(letters):
+            files.append((letters, 'mons/letters.txt'))
 
-    for path in files:
+    for path, name in files:
         size = os.path.getsize(path)
-        name = f"mons/{os.path.basename(path)}"
         print(f"-> {name} ({size/1024:.0f} KB)")
         ser.write(f"PUT {name} {size}\n".encode())
         if not wait_line(ser, 'OK', 5):

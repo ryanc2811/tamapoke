@@ -2,6 +2,7 @@
 #include "battle.h"  // movimientos aprendidos por nivel
 #include "dex.h"
 #include "audio.h"
+#include "collection.h"
 
 void Pet::begin() {
   prefs.begin("tamapoke", false);
@@ -78,11 +79,10 @@ void Pet::syncClock(uint32_t nowEpoch) {
   if (mins > 14UL * 24 * 60) mins = 14UL * 24 * 60;  // tope: 2 semanas
 
   for (uint32_t i = 0; i < mins; i++) {
+    // un huevo no avanza con la placa apagada: se incuba (y se ve nacer)
+    // solo encendida
+    if (isEgg()) break;
     ageMinutes++;
-    if (isEgg()) {
-      if (ageMinutes >= 3) hatch();  // eclosiona en tu ausencia
-      continue;
-    }
     if (sleeping) {  // descanso: baja lento y con suelo, igual que en vivo
       energy = clamp100(energy + 6);
       if (ageMinutes % 2 == 0) {
@@ -112,6 +112,12 @@ void Pet::syncClock(uint32_t nowEpoch) {
 void Pet::update(uint32_t nowMs) {
   // fin de ceremonia: la criatura se va y queda un huevo nuevo
   if (ceremony != CER_NONE && !timeLeft(ceremonyUntil)) {
+    // despedida completa: se retira al Santuario en vez de irse para siempre
+    if (ceremony == CER_FAREWELL && onRetire && speciesId >= 1) {
+      PetRecord r;
+      toRecord(r);
+      onRetire(r);
+    }
     newEgg();
     return;
   }
@@ -443,6 +449,10 @@ void Pet::hatch() {
   learnedMove = -1;
   movesLv = 0;
   nick[0] = 0;
+  trait = (uint8_t)random(TRAIT_COUNT);
+  bornDay = today();
+  // el primero de todos (Bumpy) lleva la cinta de fundador para siempre
+  recFlags = registeredCount() == 0 ? PR_FOUNDER : 0;
   registerSpecies(speciesId);  // criado = registrado en la pokedex
   checkMedals();     // por si nace ya en forma final (legendario)
   sfxPlay(SFX_HATCH);
@@ -740,6 +750,9 @@ void Pet::save() {
   prefs.putUShort("advb", advBest);
   prefs.putUShort("pbw", petBestWave);
   prefs.putString("nick", nick);
+  prefs.putUChar("trait", trait);
+  prefs.putUChar("rflg", recFlags);
+  prefs.putUInt("born", bornDay);
 }
 
 void Pet::load() {
@@ -800,6 +813,85 @@ void Pet::load() {
   advBest = prefs.getUShort("advb", 0);
   petBestWave = prefs.getUShort("pbw", 0);
   prefs.getString("nick", nick, sizeof(nick));
+  if (prefs.isKey("trait")) {
+    trait = prefs.getUChar("trait", 0);
+    recFlags = prefs.getUChar("rflg", 0);
+    bornDay = prefs.getUInt("born", 0);
+  } else if (speciesId >= 1) {
+    // guardado anterior a la Navidad: el compañero actual es el fundador
+    trait = (uint8_t)random(TRAIT_COUNT);
+    recFlags = PR_FOUNDER;
+  }
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);
+}
+
+// ---------- coleccion (Santuario) ----------
+void Pet::toRecord(PetRecord &r) const {
+  r = PetRecord();
+  r.species = speciesId;
+  r.flags = recFlags & ~PR_NEW;
+  if (shiny) r.flags |= PR_SHINY;
+  if (berryKnown) r.flags |= PR_BERRY;
+  r.trait = trait;
+  r.geneAtk = geneAtk; r.geneDef = geneDef; r.geneSpe = geneSpe;
+  r.trAtk = trAtk; r.trDef = trDef; r.trSpe = trSpe;
+  r.bond = bond;
+  r.weight = weight;
+  r.careMistakes = careMistakes;
+  r.medals = medals;
+  r.petBestWave = petBestWave;
+  r.ageMinutes = ageMinutes;
+  r.xpBonus = xpBonus;
+  r.bornDay = bornDay;
+  strncpy(r.nick, nick, sizeof(r.nick) - 1);
+  r.nick[sizeof(r.nick) - 1] = 0;
+}
+
+void Pet::fromRecord(const PetRecord &r) {
+  ceremony = CER_NONE;
+  neglectTicks = 0;
+  goodTicks = 0;
+  mistakeCooldown = 0;
+  speciesId = r.species;
+  prevSpeciesId = -1;
+  shiny = r.flags & PR_SHINY;
+  berryKnown = r.flags & PR_BERRY;
+  recFlags = r.flags & PR_FOUNDER;
+  trait = r.trait;
+  geneAtk = r.geneAtk; geneDef = r.geneDef; geneSpe = r.geneSpe;
+  trAtk = r.trAtk; trDef = r.trDef; trSpe = r.trSpe;
+  bond = r.bond;
+  bondToday = 0;
+  weight = r.weight;
+  careMistakes = r.careMistakes;
+  medals = r.medals;
+  newMedal = 0;
+  petBestWave = r.petBestWave;
+  ageMinutes = r.ageMinutes;
+  xpBonus = r.xpBonus;
+  bornDay = r.bornDay;
+  memcpy(nick, r.nick, sizeof(nick));
+  nick[sizeof(nick) - 1] = 0;
+  // vuelve descansado y contento del Santuario
+  fullness = 80;
+  joy = 90;
+  energy = 80;
+  hygiene = 100;
+  poops = 0;
+  sleeping = false;
+  eggTaps = 0;
+  evoDeclinedLv = 0;
+  farDeclinedAge = ageMinutes + 1440;  // no ofrece despedirse nada mas volver
+  learnedMove = -1;
+  movesLv = 0;
+  registerSpecies(speciesId);
+  save();
+}
+
+void Pet::registerHatched(int16_t dex, bool sh) {
+  if (dex < 1 || dex > DEX_COUNT) return;
+  dexReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
+  if (sh) dexShinyReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
+  save();
 }

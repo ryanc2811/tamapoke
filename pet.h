@@ -4,6 +4,8 @@
 #include "clockzone.h"
 #include "dex.h"  // DEX_COUNT
 
+struct PetRecord;  // collection.h
+
 // 1 tick = 1 minuto de juego. Baja este valor para probar mas rapido
 // (p. ej. 5000UL = las estadisticas caen 12x mas rapido).
 #define PET_TICK_MS 60000UL
@@ -91,6 +93,19 @@ public:
   uint16_t advBest = 0;        // mejor oleada de Aventura (del jugador)
   uint16_t petBestWave = 0;    // mejor oleada de este individuo (medalla)
   int16_t learnedMove = -1;    // ultimo movimiento aprendido (banner)
+  // --- edicion de Navidad: coleccion ---
+  uint8_t trait = 0;           // personalidad (traitName)
+  uint8_t recFlags = 0;        // PR_FOUNDER... (collection.h)
+  uint32_t bornDay = 0;        // dia local en que nacio
+  // se llama al acabar una despedida (no escapada/liberacion): va al Santuario
+  void (*onRetire)(const PetRecord &r) = nullptr;
+  void toRecord(PetRecord &r) const;
+  void fromRecord(const PetRecord &r);  // nuevo compañero desde el Santuario
+  void registerHatched(int16_t dex, bool sh);  // nacido en la Guarderia
+  bool canSwap() const { return !isEgg() && ceremony == CER_NONE && !evolving(); }
+  // huevo activo -> Guarderia (especie y shiny ocultos)
+  int16_t eggSpecies() const { return eggTarget; }
+  bool eggIsShiny() const { return eggShiny; }
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()

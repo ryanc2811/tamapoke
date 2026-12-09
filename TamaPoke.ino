@@ -42,6 +42,8 @@
 #include "pet.h"
 #include "battle.h"   // combates (edicion Love Ball)
 #include "memgame.h"  // juego de memoria
+#include "collection.h"  // edicion de Navidad: Santuario, Guarderia, cartas
+#include "letters.h"
 #include "sdmon.h"
 #include "rtcbat.h"
 #include "batcurve.h"
@@ -231,6 +233,25 @@ void memoryTap(int16_t x, int16_t y);
 void renderMemory();
 void battleTap(int16_t x, int16_t y);
 void renderBattle();
+// edicion de Navidad: el pueblo (codigo en village.ino)
+bool villageOpen = false;
+Collection col;
+LetterBook letters;
+void renderVillage();
+void villageTap(int16_t x, int16_t y);
+void villageSwipe(int dir);
+void openVillage(uint8_t scr);
+void drawVillageIcons();
+bool villageIconTap(int16_t x, int16_t y);
+void drawXmasToast();
+void villageToast(const char *s, uint32_t ms);
+void villageClockTick(uint32_t e);
+void checkMail();
+void lettersLoad();
+void retireToSanctuary(const PetRecord &r);
+void eggRewardDaily(bool won);
+void eggRewardBoss(uint16_t wave);
+extern uint32_t gAwayDays;
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -360,6 +381,7 @@ void flushUI() {
 #if BOARD_AMOLED_175C
   if (screenLock.blank(millis())) return;  // no QSPI frames after the lock hint
 #endif
+  drawXmasToast();
   bool lockHint = screenIsLocked();
   const char *hint = lockHint ? "Locked" : controlToast;
   if (lockHint || (controlToastVisible && (int32_t)(controlToastUntil - millis()) > 0)) {
@@ -377,7 +399,10 @@ void flushUI() {
 }
 #else
 // Original board: no overlays, the flush is exactly the old one.
-inline void flushUI() { gfx->flush(); }
+inline void flushUI() {
+  drawXmasToast();
+  gfx->flush();
+}
 #endif
 
 void startTimePairing();  // 1.75C BOOT long press uses this; defined with the time-sync helpers
@@ -689,6 +714,8 @@ void setup() {
 #endif
 
   pet.begin();
+  col.begin();
+  pet.onRetire = retireToSanctuary;  // despedida -> Santuario
   sdBegin();  // debe ir despues de gfx->begin(): en Guition el SD comparte SCK/MOSI con la pantalla
   thumbs.load();
 
@@ -716,7 +743,14 @@ void setup() {
   // arranca con el reloj guardado; con credenciales Wi-Fi en NVS se intenta NTP en
   // segundo plano, y si falla y ya hay un movil emparejado por Bluetooth (BTPAIR)
   // se anuncia 45 s para que ponga la hora. Sin nada de eso no se enciende ninguna radio.
+  {
+    uint32_t seen = pet.savedEpoch();
+    gAwayDays = (seen && e > seen) ? (e - seen) / 86400 : 0;
+  }
   pet.syncClock(e);
+  villageClockTick(e);
+  lettersLoad();
+  checkMail();
   startBootTimeSync();  // background: Wi-Fi NTP, else the paired phone over BLE
 
   audioBegin();  // ES8311 + I2S + amplificador (suena un jingle de arranque)
@@ -738,7 +772,7 @@ void ensureMon() {
   if (pet.speciesId == monFor && monShinyFor == pet.shiny && !sdDirty) return;
   // los ficheros recien recibidos pueden incluir un thumbs.bin nuevo, que se
   // cargaba solo en setup(): sin esto no se veia en la galeria hasta reiniciar
-  if (sdDirty) { thumbs.unload(); thumbs.load(); sdEpoch++; }
+  if (sdDirty) { thumbs.unload(); thumbs.load(); sdEpoch++; lettersLoad(); }
   sdDirty = false;
   monFor = pet.speciesId;
   monShinyFor = pet.shiny;
@@ -822,6 +856,8 @@ void loop() {
     lastClock = now;
     uint32_t e = rtcEpoch();
     if (e) pet.lastSeenEpoch = e;
+    villageClockTick(e);
+    checkMail();  // cartas nuevas segun el dia y los logros
   }
 
   // latido de salud cada 5 min (para el soak test; se descarta si no hay monitor)
@@ -1033,6 +1069,21 @@ void handleSerial() {
                   (unsigned long)epoch, stamp, clockZoneName()[0] ? clockZoneName() : "none", sceneHour(),
                   (unsigned long)pet.ageMinutes, clockZoneSelfTest() ? "PASS" : "FAIL", FW_VERSION);
     Serial.println("DONE");
+  } else if (line == "XEGG") {  // prueba: un huevo a la Guarderia
+    eggRewardBoss(50);
+    if (col.nurseryFull()) Serial.println("guarderia llena");
+    Serial.printf("huevos: %u\n", col.eggN);
+    Serial.println("DONE");
+  } else if (line == "XHATCH") {  // prueba: los huevos incubandose quedan listos
+    for (uint8_t i = 0; i < col.eggN; i++)
+      if (col.eggs[i].startEpoch) col.eggs[i].startEpoch = 1;
+    col.save();
+    Serial.println("DONE");
+  } else if (line == "XMAIL") {  // prueba: recarga letters.txt y revisa el buzon
+    lettersLoad();
+    checkMail();
+    Serial.printf("buzon: %u cartas, %u sin leer\n", col.mailN, col.unreadCount());
+    Serial.println("DONE");
   } else if (line == "GAL") {
     galleryOpen = !galleryOpen;
     galleryDetail = 0;
@@ -1074,6 +1125,7 @@ void handleSerial() {
     Serial.println("DONE");
   } else if (line == "WIPE") {
     pet.factoryReset();     // borra NVS y reinicia -> partida nueva (eleccion de inicial)
+    col.reset();            // y la coleccion de Navidad (Santuario, Guarderia, buzon)
     Serial.println("DONE");
     delay(100);
     ESP.restart();
@@ -1286,7 +1338,7 @@ void handleTouch() {
     tXl = x;
     tYl = y;
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
-    if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
+    if (!holdFired && !swallowGesture && !galleryOpen && !villageOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
         !battleOpen && !playMenuUntil && millis() - tStart > 3000 &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
@@ -1311,7 +1363,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || galleryOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
+  if (gameOpen || galleryOpen || villageOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1335,12 +1387,9 @@ void onSwipe(int dir) {
     return;
   }
   if (!galleryOpen) {
-    if (!pet.ceremony && !confirmUntil) {
-      galleryOpen = true;
-      galleryPage = 0;
-      galleryDetail = 0;
-      galleryDirty = true;
-    }
+    // Navidad: deslizar de lado abre el pueblo (la Pokedex es una de sus casas)
+    if (villageOpen) villageSwipe(dir);
+    else if (!pet.ceremony && !confirmUntil) openVillage(0);
     return;
   }
   if (galleryDetail) {  // en detalle: volver a la rejilla
@@ -1379,6 +1428,10 @@ void onTap(int16_t x, int16_t y) {
     galleryTap(x, y);
     return;
   }
+  if (villageOpen) {
+    villageTap(x, y);
+    return;
+  }
   if (kbOpen) {
     keyboardTap(x, y);
     return;
@@ -1414,7 +1467,12 @@ void onTap(int16_t x, int16_t y) {
     bool b1 = (x >= 93 + UI_DX && x <= 373 + UI_DX && y >= 206 && y <= 258);  // accion
     bool b2 = (x >= 93 + UI_DX && x <= 373 + UI_DX && y >= 268 && y <= 320);  // mantener / quedaros
     if (choiceKind == 1) {                 // evolucion
-      if (b1) { int16_t old = pet.speciesId; pet.evolve(); evoPmd.load(old, pet.shiny); }
+      if (b1) {
+        int16_t old = pet.speciesId;
+        pet.evolve();
+        evoPmd.load(old, pet.shiny);
+        if (pet.speciesId != old && !(col.events & EV_FIRST_EVO)) { col.events |= EV_FIRST_EVO; col.save(); }
+      }
       else if (b2) pet.declineEvolve();
     } else if (choiceKind == 2) {          // despedida
       if (b1) pet.startFarewell();
@@ -1446,6 +1504,7 @@ void onTap(int16_t x, int16_t y) {
     playMenuTap(x, y);
     return;
   }
+  if (villageIconTap(x, y)) return;  // carta nueva / huevo listo
   if (pet.isEgg()) {
     pet.eggTap();
     sfxPlay(SFX_TAP);
@@ -1765,7 +1824,7 @@ void printT(const char *s) {
 // mientras su "clave" no cambie no se repintan ni se vuelcan por QSPI.
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
-  if (galleryOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
+  if (galleryOpen || villageOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -1823,6 +1882,10 @@ bool render() {
   }
   if (galleryOpen) {
     renderGallery();
+    return true;
+  }
+  if (villageOpen) {
+    renderVillage();
     return true;
   }
   if (memOpen) {
@@ -1892,6 +1955,7 @@ bool render() {
     setSize(2);
     setCur(centerX(reg, 2), 348);
     printT(reg);
+    drawVillageIcons();
   } else {
     const DexEntry &d = DEX_TBL[pet.speciesId];
     char name[28];
@@ -1906,6 +1970,7 @@ bool render() {
     gfx->fillRect(0, 312, LCD_WIDTH, LCD_HEIGHT - 312, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     drawBars();
     drawButtons();
+    drawVillageIcons();
     drawCelebration();
     if (pet.wantEvolveButton()) drawEvolveButton();        // CTA rojo: evolucionar
     else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
@@ -2703,7 +2768,10 @@ static void buildSteps(const BattleTurn &t) {
 
 static void battleEnd(bool won) {
   bWon = won;
-  if (battleMode == 1) pet.dailyBattleResult(won);
+  if (battleMode == 1) {
+    pet.dailyBattleResult(won);
+    eggRewardDaily(won);  // Navidad: a veces cae un huevo
+  }
   else pet.adventureResult(bWave - 1);
   sfxPlay(won ? SFX_MEDAL : SFX_LEVEL);
   bPhase = 4;
@@ -2716,6 +2784,7 @@ static void afterSteps() {
   bShowFoeHp = bFoe.hp;
   if (bFoe.hp == 0) {
     if (battleMode == 1) { battleEnd(true); return; }
+    if (isBossWave(bWave)) eggRewardBoss(bWave);  // los jefes pueden soltar huevos
     bWave++;                       // oleada superada: un respiro y elegir premio
     waveClearedHeal(bPet, bWave);
     bShowPetHp = bPet.hp;

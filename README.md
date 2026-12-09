@@ -18,6 +18,27 @@
 > bond can let it hang on at 1 HP. Wins give joy, bond, bonus XP (it levels up sooner without shortening its
 > life), a daily win streak and two new medals. The Bumpy line also loves **donuts** (an extra food), and pets
 > use their Attack animation on the punching bag. Battle logic is host-tested in `test/test_battle.cpp`.
+>
+> **Christmas update: Love Village (swipe sideways from the main screen).** The village has four places.
+> The **Pokédex** works as before. The **Sanctuary** holds every Pokémon you've raised; a proper farewell
+> retires your pet there instead of losing it, and you can pick any resident as your buddy ("Be my buddy!").
+> In the **Nursery** a caretaker incubates eggs in real time, two at a time: common 6 h, uncommon 12 h, rare
+> 24 h, legendary 48 h. Tap an incubating egg to keep it warm and hatch it 10 minutes sooner (every 30 min, up
+> to 2 h per egg). The **Post Office** delivers letters written by whoever gave you the TamaPoke.
+> Eggs come from a won daily battle (25%, plus 10% for each win without one, up to 75%) and from Adventure
+> bosses (wave 10: 15% → wave 50+: 50%). Every Pokémon gets a personality, and the first one is the
+> **Founder**. Eggs no longer hatch while the board is off.
+> - **Letters:** edit `tools/sdcard/letters.txt` (the format and all triggers are explained inside), then send
+>   it with `python3 tools/send_sd.py --letters tools/sdcard/letters.txt`, or copy it to the SD as
+>   `/mons/letters.txt` or `/letters.txt`. Triggers include the first hatch or evolution, a number of days
+>   together, a date every year, a comeback after days away, Pokédex or Sanctuary counts, and random days.
+>   The file also sets the caretaker's name and lines.
+> - **Caretaker art:** put a sprite pack in `tools/custom/caretaker_pack/` (same format as Bumpy's:
+>   `animations.json` + `sheets/<Action>.png`; Idle is required, Nod is used for talking, at most 24 frames
+>   per action) and run `tools/custom_mons.py`. It writes `p255.bin`. Without it a placeholder is drawn.
+> - **Factory reset** (`WIPE` on the serial console) also clears the village.
+> - Test commands on the serial console: `XEGG` adds an egg, `XHATCH` makes incubating eggs ready, `XMAIL`
+>   reloads the letters.
 
 
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://socquique.github.io/TamaPoke/web/)

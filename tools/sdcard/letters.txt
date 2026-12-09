@@ -1,0 +1,75 @@
+# TamaPoke letters - edit me!
+# ------------------------------------------------------------------
+# Every letter starts with a [trigger] line, then "subject:" and
+# "from:", then the text. A blank line starts a new paragraph.
+# {pet} is replaced by the name of her current Pokemon.
+# Plain English letters only (no emoji or fancy quotes).
+#
+# Triggers:
+#   [start]              the first time she turns it on
+#   [first_hatch]        her first egg hatches
+#   [first_evolution]    her first evolution
+#   [first_shiny]        her first shiny Pokemon
+#   [first_battle_win]   first daily battle won
+#   [wave_10]            reaches wave 10 in Adventure
+#   [nursery_hatch]      first egg hatched in the Nursery
+#   [first_sanctuary]    first Pokemon retires to the Sanctuary
+#   [days:30]            30 days after she first turned it on
+#   [date:12-25]         on that date, every year
+#   [comeback:3]         she comes back after 3+ days away
+#   [dex:50]             50 Pokemon registered in the Pokedex
+#   [sanctuary:10]       10 Pokemon living in the Sanctuary
+#   [random]             one may arrive on a random day
+#
+# Send it to the board with:  python3 tools/send_sd.py --letters tools/sdcard/letters.txt
+# ------------------------------------------------------------------
+
+caretaker: Holly
+
+[start]
+subject: Welcome home!
+from: Holly
+Hello and welcome to your very own Love Ball!
+
+Bumpy has been waiting for you. Look after them, play with them,
+and pop into the village now and then. I'll keep the Nursery warm.
+
+[first_hatch]
+subject: A new friend!
+from: Holly
+Your first little one has hatched! Say hello to {pet} for me.
+
+[first_evolution]
+subject: Look how they've grown
+from: Holly
+{pet} has evolved! I always knew they would. You've done such a
+lovely job.
+
+[first_battle_win]
+subject: Champion!
+from: Holly
+I heard about your first win. {pet} must be so proud.
+
+[nursery_hatch]
+subject: From the Nursery
+from: Holly
+One of the eggs we looked after together has hatched. They're
+playing in the Sanctuary now. Go and say hi!
+
+[date:12-25]
+subject: Merry Christmas!
+from: Holly
+Merry Christmas! I hope today is full of good food and cosy
+blankets. {pet} says Merry Christmas too.
+
+[random]
+subject: Just because
+from: Holly
+No reason for this letter. I just wanted to say hello.
+
+[nursery]
+The eggs are nice and toasty today.
+I think one of them just wiggled!
+Every egg is a little surprise.
+Have you visited the Sanctuary lately?
+Tap an egg to keep it warm.

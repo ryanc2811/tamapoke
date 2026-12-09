@@ -13,6 +13,10 @@ Sit) con animaciones sencillas. Tambien la version shiny (llamas azules).
 
   python3 tools/custom_mons.py            # todas las de CUSTOM_ART
   python3 tools/custom_mons.py preview    # ademas tools/custom/preview.png
+
+Navidad: la cuidadora de la Guarderia sale de tools/custom/caretaker_pack/
+(mismo formato: animations.json + sheets/<Accion>.png; basta con Idle, Pose y
+Nod) y se escribe como p255.bin. Sin pack, la placa dibuja una figurita.
 """
 import os, struct, sys, colorsys
 import numpy as np
@@ -32,6 +36,8 @@ CUSTOM_ART = {
 MAX_COLORS = 24        # solo para las ilustraciones reducidas
 SHEETS = {252: 'bumpy_idle_sheet.png', 253: 'bumpy_2_idle_sheet.png', 254: 'bumpy_3_idle_sheet.png'}
 PACKS = {252: 'bumpy_pack/stage_1', 253: 'bumpy_pack/stage_2', 254: 'bumpy_pack/stage_3'}
+CARETAKER_PACK = 'caretaker_pack'   # -> p255.bin (sin version shiny)
+CARETAKER_DEX = 255
 SHEET_MS = 160         # ms por frame del idle dibujado a mano
 
 
@@ -313,6 +319,14 @@ def main():
             pal = write_tpk2(path, actions(im, idl), 254 if idle else MAX_COLORS)
             print(f"  -> {os.path.basename(path)}: {im.shape[1]}x{im.shape[0]}, {len(pal)} colores, {os.path.getsize(path) / 1024:.0f} KB")
             prev.append(im)
+    care = os.path.join(ART, CARETAKER_PACK)
+    if os.path.exists(os.path.join(care, 'animations.json')):
+        acts = load_pack(care)
+        path = os.path.join(OUT, f"p{CARETAKER_DEX:03d}.bin")
+        pal = write_tpk2(path, acts, 254)
+        print(f"  -> {os.path.basename(path)}: cuidadora, {len(acts)} acciones, {len(pal)} colores, "
+              f"{os.path.getsize(path) / 1024:.0f} KB")
+        prev.append(acts[0][1][0])
     if 'preview' in sys.argv:
         sc = 6
         W = sum(p.shape[1] for p in prev) * sc + 20 * len(prev)

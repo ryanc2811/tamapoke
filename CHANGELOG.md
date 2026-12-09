@@ -8,6 +8,21 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ## [Unreleased]
 
+### Added (Love Ball Christmas update)
+
+- **Love Village** (swipe sideways): Pokédex, **Sanctuary**, **Nursery** and **Post Office**.
+- Sanctuary: a completed farewell retires the pet there, and any resident can become your buddy again.
+- Nursery: up to 8 eggs and 2 incubators that hatch in real time (6/12/24/48 h by rarity), plus warming taps.
+- Egg rewards from daily battle wins (with pity) and Adventure bosses; shiny odds 1/128, or 1/64 after 50
+  hatches.
+- Letters from the SD card (`letters.txt`), with event, day-count, date, comeback and random triggers, an
+  unread badge and an envelope on the main screen.
+- Personalities, a Founder ribbon for the first Pokémon, and a caretaker sprite pack (`p255.bin`).
+
+### Changed
+
+- An egg no longer hatches while the board is off; it hatches once you're back.
+
 ### Fixed
 
 - **Each Bluetooth session left some free heap unreturned until the next reboot**

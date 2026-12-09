@@ -58,4 +58,5 @@ extern SdThumbs thumbs;
 bool sdBegin();                 // monta la SD (SDMMC 1-bit o SPI segun placa) o LittleFS en flash (1.75C), true si hay almacen
 bool sdSerialCommand(const String &line);  // PUT/LS por USB; true si la maneja
 extern bool sdReady;
+char *sdReadText(const char *path, const char *altPath, size_t maxLen, size_t *outLen);  // free() al acabar
 extern bool sdDirty;  // true tras recibir archivos: recargar sprite

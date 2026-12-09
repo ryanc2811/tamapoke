@@ -409,3 +409,22 @@ bool sdSerialCommand(const String &line) {
   }
   return false;
 }
+
+// lee un fichero de texto entero (cartas): buffer con 1 byte extra a 0, o
+// nullptr. Prueba la ruta dada y, si no esta, la misma en la raiz.
+char *sdReadText(const char *path, const char *altPath, size_t maxLen, size_t *outLen) {
+  if (!sdReady) return nullptr;
+  const char *use = SpriteFS.exists(path) ? path : (altPath && SpriteFS.exists(altPath) ? altPath : nullptr);
+  if (!use) return nullptr;
+  File f = SpriteFS.open(use, FILE_READ);
+  if (!f) return nullptr;
+  size_t n = f.size();
+  if (n == 0 || n > maxLen) { f.close(); return nullptr; }
+  char *b = (char *)(psramFound() ? ps_malloc(n + 1) : malloc(n + 1));
+  if (!b) { f.close(); return nullptr; }
+  size_t got = f.read((uint8_t *)b, n);
+  f.close();
+  b[got] = 0;
+  if (outLen) *outLen = got;
+  return b;
+}
