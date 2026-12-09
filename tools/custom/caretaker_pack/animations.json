@@ -1,0 +1,44 @@
+{
+  "Idle": {
+    "action_id": 0,
+    "width": 36,
+    "height": 36,
+    "frames": 4,
+    "durations_ms": [
+      250,
+      220,
+      220,
+      250
+    ],
+    "distinct_frames": 4,
+    "sheet": "sheets/Idle.png"
+  },
+  "Pose": {
+    "action_id": 7,
+    "width": 36,
+    "height": 36,
+    "frames": 4,
+    "durations_ms": [
+      180,
+      180,
+      240,
+      220
+    ],
+    "distinct_frames": 4,
+    "sheet": "sheets/Pose.png"
+  },
+  "Nod": {
+    "action_id": 9,
+    "width": 36,
+    "height": 37,
+    "frames": 4,
+    "durations_ms": [
+      170,
+      140,
+      170,
+      200
+    ],
+    "distinct_frames": 4,
+    "sheet": "sheets/Nod.png"
+  }
+}

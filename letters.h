@@ -3,11 +3,11 @@
 // El texto vive en la SD (/mons/letters.txt o /letters.txt) para que la
 // persona que regala la consola pueda escribirlas sin recompilar. Formato:
 //
-//   caretaker: Holly            <- nombre de la cuidadora de la Guarderia
+//   caretaker: Nurse El            <- nombre de la cuidadora de la Guarderia
 //   # comentario
 //   [start]                     <- disparador (ver LetterTrigger)
 //   subject: Welcome home!
-//   from: Holly
+//   from: Nurse El
 //   Texto de la carta. {pet} se cambia por el nombre del compañero.
 //   Una linea en blanco = parrafo nuevo.
 //
@@ -37,7 +37,7 @@ struct Letter {
 #define NURSERY_LINES_MAX 24
 
 struct LetterBook {
-  char caretaker[20] = "Holly";
+  char caretaker[20] = "Nurse El";
   Letter letters[LETTERS_MAX];
   uint8_t count = 0;
   const char *nursery[NURSERY_LINES_MAX];

@@ -24,11 +24,11 @@
 # Send it to the board with:  python3 tools/send_sd.py --letters tools/sdcard/letters.txt
 # ------------------------------------------------------------------
 
-caretaker: Holly
+caretaker: Nurse El
 
 [start]
 subject: Welcome home!
-from: Holly
+from: Nurse El
 Hello and welcome to your very own Love Ball!
 
 Bumpy has been waiting for you. Look after them, play with them,
@@ -36,35 +36,35 @@ and pop into the village now and then. I'll keep the Nursery warm.
 
 [first_hatch]
 subject: A new friend!
-from: Holly
+from: Nurse El
 Your first little one has hatched! Say hello to {pet} for me.
 
 [first_evolution]
 subject: Look how they've grown
-from: Holly
+from: Nurse El
 {pet} has evolved! I always knew they would. You've done such a
 lovely job.
 
 [first_battle_win]
 subject: Champion!
-from: Holly
+from: Nurse El
 I heard about your first win. {pet} must be so proud.
 
 [nursery_hatch]
 subject: From the Nursery
-from: Holly
+from: Nurse El
 One of the eggs we looked after together has hatched. They're
 playing in the Sanctuary now. Go and say hi!
 
 [date:12-25]
 subject: Merry Christmas!
-from: Holly
+from: Nurse El
 Merry Christmas! I hope today is full of good food and cosy
 blankets. {pet} says Merry Christmas too.
 
 [random]
 subject: Just because
-from: Holly
+from: Nurse El
 No reason for this letter. I just wanted to say hello.
 
 [nursery]
