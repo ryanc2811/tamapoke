@@ -12,6 +12,7 @@
 //   Una linea en blanco = parrafo nuevo.
 //
 //   [nursery]                   <- frases sueltas de la cuidadora, una por linea
+//   [nursery_empty]             <- frases para cuando no hay ningun huevo
 //   The eggs are cosy today!
 //
 // Solo logica sobre un buffer en memoria: se prueba en el PC.
@@ -42,6 +43,8 @@ struct LetterBook {
   uint8_t count = 0;
   const char *nursery[NURSERY_LINES_MAX];
   uint8_t nurseryN = 0;
+  const char *nurseryEmpty[NURSERY_LINES_MAX];  // [nursery_empty]: sin huevos
+  uint8_t nurseryEmptyN = 0;
   // el buffer se modifica (len bytes de texto + 1 libre al final) (se cortan cadenas): debe vivir mientras se use
   void parse(char *buf, size_t len);
   const Letter *find(uint16_t hash) const;

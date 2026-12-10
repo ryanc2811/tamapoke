@@ -63,7 +63,8 @@ static uint8_t parseTrigger(const char *t, uint16_t &arg) {
 void LetterBook::parse(char *buf, size_t len) {
   count = 0;
   nurseryN = 0;
-  enum { NONE, LETTER, NURSERY } sec = NONE;
+  nurseryEmptyN = 0;
+  enum { NONE, LETTER, NURSERY, NURSERY_EMPTY } sec = NONE;
   Letter *cur = nullptr;
   char *bodyStart = nullptr, *bodyEnd = nullptr;
   auto finish = [&]() {
@@ -87,7 +88,7 @@ void LetterBook::parse(char *buf, size_t len) {
     // la linea se termina en 0 sobre el '\n' (o el final del buffer)
     *lineEnd = 0;  // en la ultima linea escribe buf[len]: el buffer trae 1 byte extra
     char *line = trim(raw);
-    if (*line == '#' && sec != LETTER) continue;
+    if (*line == '#') continue;  // comentario (tambien dentro de una carta)
     if (*line == '[') {
       finish();
       char *close = strchr(line, ']');
@@ -96,6 +97,7 @@ void LetterBook::parse(char *buf, size_t len) {
       char *tag = trim(line + 1);
       for (char *c = tag; *c; c++) *c = (char)tolower((unsigned char)*c);
       if (!strcmp(tag, "nursery")) { sec = NURSERY; continue; }
+      if (!strcmp(tag, "nursery_empty")) { sec = NURSERY_EMPTY; continue; }
       uint16_t arg;
       uint8_t t = parseTrigger(tag, arg);
       if (t == LT_NONE || count >= LETTERS_MAX) { sec = NONE; continue; }
@@ -116,6 +118,10 @@ void LetterBook::parse(char *buf, size_t len) {
     }
     if (sec == NURSERY) {
       if (*line && *line != '#' && nurseryN < NURSERY_LINES_MAX) nursery[nurseryN++] = line;
+      continue;
+    }
+    if (sec == NURSERY_EMPTY) {
+      if (*line && *line != '#' && nurseryEmptyN < NURSERY_LINES_MAX) nurseryEmpty[nurseryEmptyN++] = line;
       continue;
     }
     // carta: cabeceras antes del cuerpo

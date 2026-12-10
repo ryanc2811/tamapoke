@@ -21,6 +21,9 @@
 #   [sanctuary:10]       10 Pokemon living in the Sanctuary
 #   [random]             one may arrive on a random day
 #
+# The [nursery] and [nursery_empty] sections at the bottom are what Nurse El
+# says in the Nursery (one line each).
+#
 # Send it to the board with:  python3 tools/send_sd.py --letters tools/sdcard/letters.txt
 # ------------------------------------------------------------------
 
@@ -78,9 +81,17 @@ subject: Just because
 from: Nurse El
 No reason for this letter. I just wanted to say hello.
 
+# [nursery] lines are said while eggs are warming in the incubators.
 [nursery]
 The eggs are nice and toasty today.
 I think one of them just wiggled!
 Every egg is a little surprise.
 Have you visited the Sanctuary lately?
 Tap an egg to keep it warm.
+
+# [nursery_empty] lines are said when there are no eggs at all.
+[nursery_empty]
+No eggs right now. It's very quiet in here!
+Win the daily battle and you might find an egg.
+Adventure bosses sometimes drop eggs, you know.
+I'll keep the incubators warm, just in case.

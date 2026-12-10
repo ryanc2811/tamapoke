@@ -27,6 +27,10 @@ uint8_t hatchTier = 0;
 #define CARE_WAVE_MS 2200
 #define HATCH_ANIM_MS 2200
 uint32_t nurseryLineAt = 0;
+uint32_t careNodAt = 0;     // asiente un momento cada vez que dice algo nuevo
+uint8_t nurserySit = 0xFF;  // situacion de la frase actual (cambia -> frase nueva)
+#define CARE_NOD_MS 1500
+#define NURSERY_LINE_MS 10000
 uint32_t gEpochBase = 0, gEpochMs = 0;
 uint32_t gAwayDays = 0;    // dias apagada antes de este arranque (cartas "comeback")
 char *lettersBuf = nullptr;
@@ -308,7 +312,10 @@ void openVillage(uint8_t scr) {
     carePmdTried = true;
     carePmd.load(255, false);
   }
-  if (scr == VS_NURSERY) careWaveAt = millis();  // saluda al llegar
+  if (scr == VS_NURSERY) {  // saluda al llegar, y frase nueva
+    careWaveAt = millis();
+    nurseryLineAt = 0;
+  }
 }
 
 void closeVillage() {
@@ -572,17 +579,61 @@ static void sanctDetailTap(int16_t x, int16_t y) {
 #define INC_X(n) (CX - 86 + (n) * 172)
 #define STORE_Y 340
 
+// lo que dice Nurse El segun lo que pasa en la Guarderia
+static const char *nurserySay(uint32_t now, uint32_t e) {
+  static const char *const EMPTY[] = {
+    "No eggs right now.",
+    "Win the daily battle and you might find an egg!",
+    "Adventure bosses sometimes drop eggs.",
+    "I'll keep the incubators warm for you.",
+  };
+  static const char *const EMPTY_NY = "Lucky Eggs are in the Shop!";
+  uint8_t stored = col.eggN - col.incubatingCount();
+  uint8_t sit;
+  if (col.readyCount(e)) sit = 0;
+  else if (stored && col.incubatingCount() < INCUBATORS) sit = 1;
+  else if (col.incubatingCount()) sit = 2;
+  else sit = 3;
+  bool fresh = sit != nurserySit || !nurseryLineAt || now - nurseryLineAt > NURSERY_LINE_MS;
+  if (fresh) {
+    nurserySit = sit;
+    nurseryLineAt = now;
+    careNodAt = now;
+    uint8_t n = sit == 2 ? letters.nurseryN
+              : sit == 3 ? (letters.nurseryEmptyN ? letters.nurseryEmptyN : 4 + (town.open() ? 1 : 0)) : 1;
+    uint8_t prev = nurseryLine;
+    nurseryLine = n > 1 ? (uint8_t)random(n) : 0;
+    if (n > 1 && nurseryLine == prev) nurseryLine = (nurseryLine + 1) % n;  // que no se repita
+  }
+  switch (sit) {
+    case 0: return "One of the eggs is ready! Tap it!";
+    case 1: return "Tap the egg below and I'll start warming it.";
+    case 2:
+      if (letters.nurseryN) return letters.nursery[nurseryLine % letters.nurseryN];
+      return "Tap an egg to keep it warm!";
+    default:
+      if (letters.nurseryEmptyN) return letters.nurseryEmpty[nurseryLine % letters.nurseryEmptyN];
+      return nurseryLine >= 4 ? EMPTY_NY : EMPTY[nurseryLine];
+  }
+}
+
 static void renderNursery() {
   villageHeader("Nursery");
   uint32_t now = millis(), e = villageEpoch();
   // cuidadora + bocadillo
   int carex = CX - 112;
+  const char *say = nurserySay(now, e);
   if (carePmd.loaded) {
-    uint8_t act = (now / 6000) % 3 == 1 && carePmd.has(PMD_NOD) ? PMD_NOD : PMD_IDLE;
-    uint32_t t = now;
+    // en reposo va a media velocidad (sus 4 frames son muy distintos entre si);
+    // asiente al decir algo nuevo y saluda al llegar
+    uint8_t act = PMD_IDLE;
+    uint32_t t = now / 2;
     if (careWaveAt && now - careWaveAt < CARE_WAVE_MS && carePmd.has(PMD_POSE)) {
       act = PMD_POSE;
-      t = now - careWaveAt;
+      t = (now - careWaveAt) * 2 / 3;
+    } else if (careNodAt && now - careNodAt < CARE_NOD_MS && carePmd.has(PMD_NOD)) {
+      act = PMD_NOD;
+      t = (now - careNodAt) * 2 / 3;
     }
     drawPmdActM(carePmd, act, carex, 196, t, true, false, 3);
   } else {  // sin pack: figurita provisional
@@ -593,11 +644,6 @@ static void renderNursery() {
     gfx->drawLine(carex - 5, 116, carex + 5, 116, UI_INK);
     gfx->fillRoundRect(carex - 26, 132, 52, 60, 14, VL_PINK);
     drawHeart(carex, 156, 7, UI_WHITE);
-  }
-  const char *say = letters.nurseryN ? letters.nursery[nurseryLine % letters.nurseryN] : "Tap an egg to keep it warm!";
-  if (!nurseryLineAt || now - nurseryLineAt > 9000) {
-    nurseryLineAt = now;
-    if (letters.nurseryN) nurseryLine = random(letters.nurseryN);
   }
   int bx = CX - 50, by = 76, bw = 200;
   int lines = wrapText(say, bx + 12, by + 30, bw - 24, 2, 22, 0, 4, UI_INK, false);

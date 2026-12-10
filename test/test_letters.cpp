@@ -163,3 +163,16 @@ TEST(letters, sin_fecha_real_no_hay_cartas_por_fecha) {
   mockClearForcedRandom();
   free(b);
 }
+
+TEST(letters, frases_sin_huevos_y_comentarios) {
+  const char *s = "[random]\nsubject: Hi\nHello\n# nota para mi\n[nursery_empty]\nQuiet!\n# otra\n[nursery]\nWarm.\n";
+  char *b = dupBuf(s);
+  LetterBook lb;
+  lb.parse(b, strlen(s));
+  CHECK_EQ(lb.count, (uint8_t)1);
+  CHECK(strcmp(lb.letters[0].body, "Hello") == 0);  // el comentario no entra en la carta
+  CHECK_EQ(lb.nurseryEmptyN, (uint8_t)1);
+  CHECK(strcmp(lb.nurseryEmpty[0], "Quiet!") == 0);
+  CHECK_EQ(lb.nurseryN, (uint8_t)1);
+  free(b);
+}
