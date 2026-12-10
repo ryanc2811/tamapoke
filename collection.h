@@ -74,6 +74,10 @@ public:
   uint32_t firstDay = 0;      // dia de la primera eclosion (cartas "dias juntos")
   uint32_t events = 0;        // EV_*
   uint32_t lastRandomLetterDay = 0;
+  // la fecha viene de una sincronizacion de verdad (Wi-Fi, Bluetooth, TIME) y
+  // no de la fecha de reserva que se pone al RTC sin hora: solo entonces cuentan
+  // las cartas por fecha/dias y la apertura del Año Nuevo
+  bool clockOk = false;
 
   void begin();
   void save();

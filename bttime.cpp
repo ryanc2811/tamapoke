@@ -716,6 +716,8 @@ void btTimeStop() {
   if (sTask) xTaskNotifyGive(sTask);
 }
 
+void clockMarkTrusted();  // TamaPoke.ino
+
 void btTimePoll() {
   if (!sPendingApply) return;
   uint32_t e = sPendingEpoch;
@@ -723,6 +725,7 @@ void btTimePoll() {
   if (!rtcEpochIsPlausible(e)) return;
   rtcSetEpoch(e);
   pet.syncClock(e);
+  clockMarkTrusted();
   ++sAppliedCount;
   Serial.printf("BLE time applied epoch=%lu rtc=%lu\n", (unsigned long)e, (unsigned long)rtcEpoch());
 }

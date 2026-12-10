@@ -115,16 +115,18 @@ void checkMail() {
   uint32_t e = villageEpoch();
   if (!e) return;
   uint32_t today = clockLocalDay(e);
-  if (!col.firstDay) {
+  if (!col.firstDay && col.clockOk) {
     col.firstDay = today;
     col.save();
   }
   villageMarkEvents();
   struct tm t = {};
   clockLocalTime(e, t);
-  if (!letters.count) { nyTick((uint16_t)(t.tm_year + 1900)); return; }
+  uint16_t yearNow = col.clockOk ? (uint16_t)(t.tm_year + 1900) : 0;  // sin fecha real no abre
+  if (!letters.count) { nyTick(yearNow); return; }
   LetterCtx c;
-  c.daysTogether = today > col.firstDay ? today - col.firstDay : 0;
+  c.daysTogether = (col.firstDay && today > col.firstDay) ? today - col.firstDay : 0;
+  c.clockOk = col.clockOk;
   c.monthDay = (uint16_t)((t.tm_mon + 1) * 100 + t.tm_mday);
   c.year = (uint16_t)(t.tm_year + 1900);
   c.awayDays = gAwayDays;
@@ -132,7 +134,7 @@ void checkMail() {
   c.dexCount = pet.registeredCount();
   c.sanctCount = col.sanctN + (pet.isEgg() ? 0 : 1);
   c.newDay = true;
-  nyTick(c.year);
+  nyTick(yearNow);
   uint8_t before = col.unreadCount();
   if (deliverLetters(letters, col, c, today, c.year) && col.unreadCount() > before) {
     sfxPlay(SFX_MEDAL);

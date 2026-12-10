@@ -141,3 +141,25 @@ TEST(letters, archivo_vacio_o_raro_no_rompe) {
   CHECK_EQ(lb.count, (uint8_t)0);  // [start] sin texto no cuenta
   free(b);
 }
+
+// sin fecha real (RTC con la fecha de reserva, 1 de enero) no llegan las
+// cartas por fecha, dias ni vuelta: solo las de sucesos
+TEST(letters, sin_fecha_real_no_hay_cartas_por_fecha) {
+  mockNvsReset();
+  char *b = dupBuf(SAMPLE);
+  LetterBook lb;
+  lb.parse(b, strlen(SAMPLE));
+  Collection col;
+  col.begin();
+  LetterCtx c;
+  c.monthDay = 1225;
+  c.daysTogether = 400;
+  c.year = 2026;
+  c.clockOk = false;
+  mockForceRandom(1);
+  CHECK_EQ(deliverLetters(lb, col, c, 100, 2026), (uint8_t)1);  // solo [start]
+  c.clockOk = true;
+  CHECK_EQ(deliverLetters(lb, col, c, 100, 2026), (uint8_t)2);  // ahora navidad y days:30
+  mockClearForcedRandom();
+  free(b);
+}

@@ -33,6 +33,7 @@ void Collection::begin() {
   firstDay = prefs.getUInt("fday", 0);
   events = prefs.getUInt("ev", 0);
   lastRandomLetterDay = prefs.getUInt("rld", 0);
+  clockOk = prefs.getBool("clk", false);
 }
 
 void Collection::save() {
@@ -50,6 +51,7 @@ void Collection::save() {
   prefs.putUInt("fday", firstDay);
   prefs.putUInt("ev", events);
   prefs.putUInt("rld", lastRandomLetterDay);
+  prefs.putBool("clk", clockOk);
 }
 
 void Collection::reset() {
@@ -60,6 +62,7 @@ void Collection::reset() {
   firstDay = 0;
   events = 0;
   lastRandomLetterDay = 0;
+  clockOk = false;
 }
 
 bool Collection::addToSanctuary(const PetRecord &r) {

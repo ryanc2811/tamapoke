@@ -58,6 +58,7 @@ struct LetterCtx {
   uint16_t dexCount = 0;
   uint16_t sanctCount = 0;
   bool newDay = false;        // primera comprobacion de hoy (cartas al azar)
+  bool clockOk = true;        // fecha real: sin ella no cuentan fechas ni dias
 };
 
 // identidad con la que se guarda en el buzon (las de fecha cambian cada año)

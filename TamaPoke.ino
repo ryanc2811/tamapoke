@@ -245,6 +245,13 @@ void openVillage(uint8_t scr);
 void drawVillageIcons();
 bool villageIconTap(int16_t x, int16_t y);
 void drawXmasToast();
+// fecha real recibida (Wi-Fi, Bluetooth o TIME): ya valen las cartas por fecha
+void clockMarkTrusted() {
+  if (!col.clockOk) {
+    col.clockOk = true;
+    col.save();
+  }
+}
 void villageToast(const char *s, uint32_t ms);
 void villageClockTick(uint32_t e);
 void checkMail();
@@ -600,6 +607,7 @@ void pollManualTimeSync() {
     if (r == NT_OK) {
       rtcSetEpoch(e);  // on this task: the RTC shares the I2C bus with touch and the PMU
       pet.syncClock(rtcEpoch());
+      clockMarkTrusted();
       manualSyncState = SYNC_IDLE;
       timeSyncNotice("Time OK", "Wi-Fi NTP", 1500);
     } else if (r == NT_FAIL || r == NT_IDLE) {
@@ -742,6 +750,8 @@ void setup() {
     if (seen > seed) seed = seen;
     rtcSetEpoch(seed);
     e = rtcEpoch();
+    col.clockOk = false;  // fecha de reserva: no vale para cartas por fecha ni Año Nuevo
+    col.save();
     Serial.printf("RTC sin hora: sembrado en %u%s\n", seed,
                   seen > 1767225600UL ? " (desde la ultima hora guardada)" : "");
   }
@@ -1060,6 +1070,7 @@ void handleSerial() {
     uint32_t e = (uint32_t)line.substring(5).toInt();
     rtcSetEpoch(e);
     pet.setClock(e);
+    clockMarkTrusted();
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");
   } else if (line.startsWith("RTCSET ")) {  // solo RTC (simular apagados en pruebas)

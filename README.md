@@ -36,6 +36,9 @@
 > - **Caretaker art:** put a sprite pack in `tools/custom/caretaker_pack/` (same format as Bumpy's:
 >   `animations.json` + `sheets/<Action>.png`; Idle is required, Nod is used for talking, at most 24 frames
 >   per action) and run `tools/custom_mons.py`. It writes `p255.bin`. Without it a placeholder is drawn.
+> - **Set the real date** before gifting: letters by date or day count and the New Year update wait for a
+>   real time sync (Wi-Fi `WIFISSID`/`WIFIPASS`, a paired phone, or `TIME <epoch>`). Without one, the board's
+>   stand-in date (1 January) would otherwise look like New Year's Day.
 > - **Factory reset** (`WIPE` on the serial console) also clears the village.
 > - Test commands on the serial console: `XEGG` adds an egg, `XHATCH` makes incubating eggs ready, `XMAIL`
 >   reloads the letters.

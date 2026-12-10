@@ -209,9 +209,9 @@ bool letterDue(const Letter &l, const LetterCtx &c) {
     case LT_WAVE10: return c.events & EV_WAVE10;
     case LT_NURSERY_HATCH: return c.events & EV_NURSERY_HATCH;
     case LT_FIRST_SANCT: return c.events & EV_FIRST_SANCT;
-    case LT_DAYS: return c.daysTogether >= l.arg;
-    case LT_DATE: return c.monthDay == l.arg;
-    case LT_COMEBACK: return c.awayDays >= l.arg;
+    case LT_DAYS: return c.clockOk && c.daysTogether >= l.arg;
+    case LT_DATE: return c.clockOk && c.monthDay == l.arg;
+    case LT_COMEBACK: return c.clockOk && c.awayDays >= l.arg;
     case LT_DEX: return c.dexCount >= l.arg;
     case LT_SANCT: return c.sanctCount >= l.arg;
     default: return false;  // LT_RANDOM se elige aparte
