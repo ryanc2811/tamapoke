@@ -8,7 +8,8 @@
 #define VL_GREEN 0x5DCD
 #define VL_GREY 0x8410
 
-enum : uint8_t { VS_HUB = 0, VS_SANCT, VS_SDETAIL, VS_NURSERY, VS_HATCHED, VS_POST, VS_LETTER };
+enum : uint8_t { VS_HUB = 0, VS_SANCT, VS_SDETAIL, VS_NURSERY, VS_HATCHED, VS_POST, VS_LETTER, VS_HATCHING,
+               VS_SHOP, VS_HOME, VS_EXPLORE, VS_EXRESULT, VS_MEADOW };
 uint8_t villageScr = VS_HUB;
 uint8_t sanctPage = 0;
 int8_t sanctSel = -1;
@@ -20,6 +21,11 @@ PmdMon carePmd;            // la cuidadora (p255.bin, el pack de la regalante)
 bool carePmdTried = false;
 PetRecord hatchedRec;      // recien nacido para la pantalla de bienvenida
 uint8_t nurseryLine = 0;
+uint32_t careWaveAt = 0;   // Nurse El saluda (Pose) desde este instante
+uint32_t hatchAnimAt = 0;  // inicio de la animacion de eclosion
+uint8_t hatchTier = 0;
+#define CARE_WAVE_MS 2200
+#define HATCH_ANIM_MS 2200
 uint32_t nurseryLineAt = 0;
 uint32_t gEpochBase = 0, gEpochMs = 0;
 uint32_t gAwayDays = 0;    // dias apagada antes de este arranque (cartas "comeback")
@@ -27,7 +33,30 @@ char *lettersBuf = nullptr;
 char xmasToast[48] = "";
 uint32_t xmasToastUntil = 0;
 
-#define SANCT_PER_PAGE 16
+#define SANCT_PER_PAGE 12
+#define MEADOW_BTN_Y 336
+extern int8_t shopSel;
+// Año Nuevo (village_ny.ino)
+extern int8_t explorePick;
+extern uint8_t shopPage, homePage;
+void renderHubNY();
+void hubTapNY(int16_t x, int16_t y);
+void renderShop();
+void shopTap(int16_t x, int16_t y);
+void renderHome();
+void homeTap(int16_t x, int16_t y);
+uint8_t homePages();
+void renderExplore();
+void exploreTap(int16_t x, int16_t y);
+void explorePickResident(uint8_t i);
+void renderExResult();
+void openMeadow();
+void meadowUnload();
+void renderMeadow();
+void meadowTap(int16_t x, int16_t y);
+void meadowSwipe(int dir);
+void nyTick(uint16_t year);
+void coinsEarn(uint8_t src, uint16_t amount);
 #define POST_ROWS 5
 
 // hora real sin tocar el I2C en cada frame
@@ -91,9 +120,9 @@ void checkMail() {
     col.save();
   }
   villageMarkEvents();
-  if (!letters.count) return;
   struct tm t = {};
   clockLocalTime(e, t);
+  if (!letters.count) { nyTick((uint16_t)(t.tm_year + 1900)); return; }
   LetterCtx c;
   c.daysTogether = today > col.firstDay ? today - col.firstDay : 0;
   c.monthDay = (uint16_t)((t.tm_mon + 1) * 100 + t.tm_mday);
@@ -103,6 +132,7 @@ void checkMail() {
   c.dexCount = pet.registeredCount();
   c.sanctCount = col.sanctN + (pet.isEgg() ? 0 : 1);
   c.newDay = true;
+  nyTick(c.year);
   uint8_t before = col.unreadCount();
   if (deliverLetters(letters, col, c, today, c.year) && col.unreadCount() > before) {
     sfxPlay(SFX_MEDAL);
@@ -276,10 +306,13 @@ void openVillage(uint8_t scr) {
     carePmdTried = true;
     carePmd.load(255, false);
   }
+  if (scr == VS_NURSERY) careWaveAt = millis();  // saluda al llegar
 }
 
 void closeVillage() {
   villageOpen = false;
+  meadowUnload();
+  explorePick = -1;
   galleryPmd.unload();
   carePmd.unload();
   carePmdTried = false;
@@ -289,7 +322,14 @@ static void villageUp() {  // un nivel atras
   switch (villageScr) {
     case VS_HUB: closeVillage(); break;
     case VS_SDETAIL: villageScr = VS_SANCT; galleryPmd.unload(); break;
-    case VS_HATCHED: villageScr = VS_NURSERY; galleryPmd.unload(); break;
+    case VS_HATCHED: villageScr = VS_NURSERY; galleryPmd.unload(); careWaveAt = millis(); break;
+    case VS_HATCHING: break;
+    case VS_EXRESULT: villageScr = VS_EXPLORE; galleryPmd.unload(); break;
+    case VS_MEADOW: meadowUnload(); villageScr = VS_SANCT; break;
+    case VS_SANCT:
+      if (explorePick >= 0) { explorePick = -1; villageScr = VS_EXPLORE; break; }
+      villageScr = VS_HUB;
+      break;
     case VS_LETTER: villageScr = VS_POST; break;
     default: villageScr = VS_HUB; carePmd.unload(); carePmdTried = false; break;
   }
@@ -302,6 +342,7 @@ static void villageUp() {  // un nivel atras
 #define HUB_Y(i) (96 + ((i) / 2) * (HUB_H + 14))
 
 static void renderHub() {
+  if (town.open()) { renderHubNY(); return; }
   villageHeader("Love Village");
   static const char *const LBL[4] = { "Pokedex", "Sanctuary", "Nursery", "Post Office" };
   uint32_t e = villageEpoch();
@@ -355,6 +396,7 @@ static void renderHub() {
 }
 
 static void hubTap(int16_t x, int16_t y) {
+  if (town.open()) { hubTapNY(x, y); return; }
   for (int i = 0; i < 4; i++) {
     if (x < HUB_X(i) || x > HUB_X(i) + HUB_W || y < HUB_Y(i) || y > HUB_Y(i) + HUB_H) continue;
     sfxPlay(SFX_TAP);
@@ -384,6 +426,7 @@ static void renderSanctuary() {
   char head[24];
   snprintf(head, sizeof(head), "Sanctuary %u", col.sanctN);
   villageHeader(head);
+  if (explorePick >= 0) printCenteredFit("Who's going on the trip?", 66, 300, VL_PINK);
   if (!col.sanctN) {
     printCenteredFit("Nobody lives here yet.", 170, 360, UI_INK);
     printCenteredFit("Hatch eggs in the Nursery,", 214, 360, VL_GREY);
@@ -418,19 +461,31 @@ static void renderSanctuary() {
   uint8_t np = sanctPages();
   for (int i = 0; i < np && np > 1; i++) {
     int dx = CX - (np - 1) * 6 + i * 12;
-    if (i == sanctPage) gfx->fillCircle(dx, 412, 4, UI_INK);
-    else gfx->drawCircle(dx, 412, 3, UI_INK);
+    if (i == sanctPage) gfx->fillCircle(dx, 330, 4, UI_INK);
+    else gfx->drawCircle(dx, 330, 3, UI_INK);
   }
-  villageBack(424);
+  if (town.open() && explorePick < 0) {
+    gfx->fillRoundRect(CX - 100, MEADOW_BTN_Y + 4, 200, 36, 12, VL_GREEN);
+    gfx->setTextColor(UI_WHITE);
+    setSize(2);
+    setCur(centerX("Visit the Meadow", 2), MEADOW_BTN_Y + 15);
+    printT("Visit the Meadow");
+  }
+  villageBack(396);
 }
 
 static void sanctuaryTap(int16_t x, int16_t y) {
-  if (y < 72 || y > 400) { villageUp(); return; }
+  if (y < 72 || y > 384) { explorePick = -1; villageUp(); return; }
+  if (y >= MEADOW_BTN_Y && y <= MEADOW_BTN_Y + 40) {
+    if (town.open() && col.sanctN && explorePick < 0) { sfxPlay(SFX_TAP); openMeadow(); }
+    return;
+  }
   if (x < GAL_X || y < GAL_Y) return;
   int c = (x - GAL_X) / GAL_CELL, r = (y - GAL_Y) / GAL_CELL;
-  if (c > 3 || r > 3) return;
+  if (c > 3 || r > 2) return;
   int i = sanctPage * SANCT_PER_PAGE + r * 4 + c;
   if (i >= col.sanctN) return;
+  if (explorePick >= 0) { explorePickResident((uint8_t)i); return; }
   sanctSel = (int8_t)i;
   villageScr = VS_SDETAIL;
   PetRecord &rec = col.sanct[i];
@@ -522,7 +577,12 @@ static void renderNursery() {
   int carex = CX - 112;
   if (carePmd.loaded) {
     uint8_t act = (now / 6000) % 3 == 1 && carePmd.has(PMD_NOD) ? PMD_NOD : PMD_IDLE;
-    drawPmdActM(carePmd, act, carex, 196, now, true, false, 3);
+    uint32_t t = now;
+    if (careWaveAt && now - careWaveAt < CARE_WAVE_MS && carePmd.has(PMD_POSE)) {
+      act = PMD_POSE;
+      t = now - careWaveAt;
+    }
+    drawPmdActM(carePmd, act, carex, 196, t, true, false, 3);
   } else {  // sin pack: figurita provisional
     gfx->fillCircle(carex, 108, 22, 0xFE59);
     gfx->drawCircle(carex, 108, 22, UI_INK);
@@ -600,6 +660,7 @@ static void nurseryTap(int16_t x, int16_t y) {
     int8_t i = col.incubatorSlot(n);
     if (i < 0) break;  // incubadora vacia: cae al "incubar"
     if (col.eggReady(i, e)) {
+      uint8_t tierBefore = col.eggs[i].tier;
       PetRecord r;
       if (!col.hatchEgg(i, e, clockLocalDay(e), r)) {
         sfxPlay(SFX_DENY);
@@ -607,10 +668,13 @@ static void nurseryTap(int16_t x, int16_t y) {
         return;
       }
       pet.registerHatched(r.species, r.flags & PR_SHINY);
+      coinsEarn(CO_HATCH, 10);
       hatchedRec = r;
+      hatchTier = tierBefore;
       galleryPmd.load((uint8_t)r.species, r.flags & PR_SHINY);
-      villageScr = VS_HATCHED;
-      sfxPlay(SFX_HATCH);
+      hatchAnimAt = millis();
+      villageScr = VS_HATCHING;
+      sfxPlay(SFX_TAP);
     } else if (col.warmEgg(i, e)) {
       sfxPlay(SFX_HEART);
       villageToast("Cosy! A little sooner now", 1600);
@@ -624,6 +688,37 @@ static void nurseryTap(int16_t x, int16_t y) {
     int8_t s = col.firstStoredEgg();
     if (s >= 0 && col.incubate(s, e)) sfxPlay(SFX_TAP);
     else sfxPlay(SFX_DENY);
+  }
+}
+
+static void renderHatched();
+// el huevo tiembla cada vez mas, se agrieta y estalla en un destello
+static void renderHatching() {
+  uint32_t now = millis(), t = now - hatchAnimAt;
+  if (t >= HATCH_ANIM_MS) {
+    villageScr = VS_HATCHED;
+    careWaveAt = now;  // Nurse El lo celebra cuando vuelvas a la Guarderia
+    sfxPlay(SFX_HATCH);
+    renderHatched();
+    return;
+  }
+  gfx->fillScreen(RGB565_BLACK);
+  fillBackdrop(UI_BG_DAY);
+  printCenteredFit("Oh! It's hatching!", 70, 360, VL_PINK);
+  int amp = 1 + (int)(t * 10 / HATCH_ANIM_MS);
+  int phase = (now / 70) % 4;
+  int wob = phase == 0 ? -amp : phase == 2 ? amp : 0;
+  bool cracked = t > HATCH_ANIM_MS * 45 / 100;
+  drawNurseryEgg(CX + wob, 240, 62, tierColor(hatchTier), cracked);
+  if (t > HATCH_ANIM_MS * 65 / 100) {  // mas grietas
+    gfx->drawLine(CX - 30 + wob, 200, CX - 10 + wob, 224, UI_INK);
+    gfx->drawLine(CX - 10 + wob, 224, CX + 14 + wob, 206, UI_INK);
+    gfx->drawLine(CX + 20 + wob, 270, CX + 36 + wob, 252, UI_INK);
+  }
+  if (t > HATCH_ANIM_MS * 80 / 100) {  // destello blanco que crece
+    uint32_t ft = t - HATCH_ANIM_MS * 80 / 100;
+    int r = 20 + (int)(ft * 240 / (HATCH_ANIM_MS / 5));
+    gfx->fillCircle(CX, 240, r, UI_WHITE);
   }
 }
 
@@ -789,6 +884,12 @@ void renderVillage() {
     case VS_SDETAIL: renderSanctDetail(); break;
     case VS_NURSERY: renderNursery(); break;
     case VS_HATCHED: renderHatched(); break;
+    case VS_HATCHING: renderHatching(); break;
+    case VS_SHOP: renderShop(); break;
+    case VS_HOME: renderHome(); break;
+    case VS_EXPLORE: renderExplore(); break;
+    case VS_EXRESULT: renderExResult(); break;
+    case VS_MEADOW: renderMeadow(); break;
     case VS_POST: renderPost(); break;
     case VS_LETTER: renderLetter(); break;
   }
@@ -802,6 +903,12 @@ void villageTap(int16_t x, int16_t y) {
     case VS_SDETAIL: sanctDetailTap(x, y); break;
     case VS_NURSERY: nurseryTap(x, y); break;
     case VS_HATCHED: villageUp(); break;
+    case VS_HATCHING: break;  // que se vea entera
+    case VS_SHOP: shopTap(x, y); break;
+    case VS_HOME: homeTap(x, y); break;
+    case VS_EXPLORE: exploreTap(x, y); break;
+    case VS_EXRESULT: villageUp(); break;
+    case VS_MEADOW: meadowTap(x, y); break;
     case VS_POST: postTap(x, y); break;
     case VS_LETTER: letterTap(x, y); break;
   }
@@ -809,6 +916,20 @@ void villageTap(int16_t x, int16_t y) {
 
 // deslizar de lado dentro del pueblo: pasar pagina o volver
 void villageSwipe(int dir) {
+  if (villageScr == VS_HATCHING) return;
+  if (villageScr == VS_MEADOW) { meadowSwipe(dir); return; }
+  if (villageScr == VS_SHOP) {
+    int np = shopPage - dir;
+    if (np < 0) { villageUp(); return; }
+    if (np < (SHOP_COUNT + 3) / 4) { shopPage = np; shopSel = -1; }
+    return;
+  }
+  if (villageScr == VS_HOME) {
+    int np = homePage - dir;
+    if (np < 0) { villageUp(); return; }
+    if (np < homePages()) homePage = np;
+    return;
+  }
   if (villageScr == VS_SANCT) {
     int np = sanctPage - dir;
     if (np < 0) { villageUp(); return; }
@@ -849,11 +970,21 @@ void drawVillageIcons() {
     int wob = (millis() / 150) % 4 == 0 ? -2 : (millis() / 150) % 4 == 2 ? 2 : 0;
     drawNurseryEgg(MAILICON_X + 20 + wob, EGGICON_Y + 16, 16, 0x9F3B, true);
   }
+  if (town.exploreDone(villageEpoch())) {  // bandera: alguien volvio de viaje
+    int x = MAILICON_X + 14, y = EGGICON_Y + 50;
+    gfx->drawLine(x, y, x, y + 34, UI_INK);
+    gfx->fillTriangle(x, y, x, y + 16, x + 24, y + 8, VL_PINK);
+  }
 }
 
 // true si el toque abrio algo
 bool villageIconTap(int16_t x, int16_t y) {
   if (x > MAILICON_X + 54) return false;
+  if (town.exploreDone(villageEpoch()) && y >= EGGICON_Y + 46 && y <= EGGICON_Y + 92) {
+    openVillage(VS_EXPLORE);
+    sfxPlay(SFX_TAP);
+    return true;
+  }
   if (col.unreadCount() && y >= MAILICON_Y - 12 && y <= MAILICON_Y + 40) {
     openVillage(VS_POST);
     postPage = 0;

@@ -62,6 +62,17 @@ from: Nurse El
 Merry Christmas! I hope today is full of good food and cosy
 blankets. {pet} says Merry Christmas too.
 
+[date:01-01]
+subject: Happy New Year!
+from: Nurse El
+Happy New Year! The village has grown overnight.
+
+There's a Shop now, so you can spend your coins on treats and
+decorations for your room. Your Sanctuary friends can go on trips
+from the Explore board, and you can visit them all in the Meadow.
+
+Here's to a lovely year with {pet}.
+
 [random]
 subject: Just because
 from: Nurse El

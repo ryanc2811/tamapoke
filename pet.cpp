@@ -895,3 +895,19 @@ void Pet::registerHatched(int16_t dex, bool sh) {
   if (sh) dexShinyReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
   save();
 }
+
+void Pet::applyBoost(int8_t dFull, int8_t dJoy, int8_t dEne, int8_t dHyg) {
+  if (isEgg() || ceremony != CER_NONE) return;
+  auto add = [](uint8_t &v, int8_t d) {
+    int n = (int)v + d;
+    v = (uint8_t)(n < 0 ? 0 : n > 100 ? 100 : n);
+  };
+  add(fullness, dFull);
+  add(joy, dJoy);
+  add(energy, dEne);
+  add(hygiene, dHyg);
+  if (dHyg >= 100) poops = 0;
+  heartUntil = millis() + HEART_MS;
+  addBond(1);
+  save();
+}

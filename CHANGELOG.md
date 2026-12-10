@@ -19,6 +19,16 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   unread badge and an envelope on the main screen.
 - Personalities, a Founder ribbon for the first Pokémon, and a caretaker sprite pack (`p255.bin`).
 
+- Nurse El waves when you arrive and after a hatch, and eggs now wobble, crack and flash before they hatch.
+
+### Added (New Year update, opens 1 January 2027)
+
+- Coins from battles, minigames, care, a daily bonus and Nursery hatches, plus a 250-coin New Year gift.
+- **Shop** with treats, a Lucky Egg and ten decorations; **Home** to put decorations out on the main screen.
+- **Explore**: real-time trips for Sanctuary friends with coins, treats, eggs and a personality-based story.
+- **The Meadow**: up to four Sanctuary residents wandering together.
+- Serial test commands `XNY`, `XCOIN` and `XEXP`.
+
 ### Changed
 
 - An egg no longer hatches while the board is off; it hatches once you're back.

@@ -39,6 +39,23 @@
 > - **Factory reset** (`WIPE` on the serial console) also clears the village.
 > - Test commands on the serial console: `XEGG` adds an egg, `XHATCH` makes incubating eggs ready, `XMAIL`
 >   reloads the letters.
+>
+> **New Year update (opens by itself on 1 January 2027).** On New Year's Day the village grows. There's a New
+> Year letter (`[date:01-01]` in `letters.txt`), a gift of 250 coins, and three new places:
+> - **Coins:** daily battle (25 for a win, 8 for a loss), Adventure (3 a wave, +15 for a boss), the ball and
+>   Memory games (up to 30), care (2 per feed or bath, up to 30 a day), a daily bonus of 15, and 10 per Nursery
+>   hatch.
+> - **Shop:** treats you give straight to your buddy (Poffin, Berry Cake, Cosy Tea, Bubble Bath, Rare Candy), a
+>   Lucky Egg for the Nursery, and ten decorations. Tap once to select, tap again to buy.
+> - **Home:** owned decorations appear on the main screen: left and right corners (Xmas Tree, Snowman, Plant,
+>   Lamp, Bookshelf, Gift Pile), across the top (Fairy Lights, New Year Banner) and a rug under your buddy.
+>   Tap to put each one out or away.
+> - **Explore:** send a Sanctuary friend on a trip, from Berry Meadow (30 min) to Starlit Peak (8 h). It comes
+>   back with coins, sometimes a treat (kept in the Shop bag) or an egg, a little more level and bond, and a
+>   short story about what it got up to. Its personality shapes the story; Brave ones bring more coins and
+>   Curious ones find more treats.
+> - **The Meadow** (from the Sanctuary): up to four residents wander about together; tap one for a happy wave.
+> - Test commands: `XNY` opens the New Year now, `XCOIN` adds 500 coins and `XEXP` brings a trip home.
 
 
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://socquique.github.io/TamaPoke/web/)

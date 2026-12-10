@@ -102,6 +102,8 @@ public:
   void toRecord(PetRecord &r) const;
   void fromRecord(const PetRecord &r);  // nuevo compañero desde el Santuario
   void registerHatched(int16_t dex, bool sh);  // nacido en la Guarderia
+  // Año Nuevo: premio de la tienda (suma con tope 0-100, corazones y guarda)
+  void applyBoost(int8_t dFull, int8_t dJoy, int8_t dEne, int8_t dHyg);
   bool canSwap() const { return !isEgg() && ceremony == CER_NONE && !evolving(); }
   // huevo activo -> Guarderia (especie y shiny ocultos)
   int16_t eggSpecies() const { return eggTarget; }

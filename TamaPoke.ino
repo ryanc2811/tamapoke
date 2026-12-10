@@ -44,6 +44,7 @@
 #include "memgame.h"  // juego de memoria
 #include "collection.h"  // edicion de Navidad: Santuario, Guarderia, cartas
 #include "letters.h"
+#include "newyear.h"  // Año Nuevo: monedas, tienda, casa, expediciones
 #include "sdmon.h"
 #include "rtcbat.h"
 #include "batcurve.h"
@@ -252,6 +253,10 @@ void retireToSanctuary(const PetRecord &r);
 void eggRewardDaily(bool won);
 void eggRewardBoss(uint16_t wave);
 extern uint32_t gAwayDays;
+Town town;
+void drawDecor(bool night);
+void coinsEarn(uint8_t src, uint16_t amount);
+void nyTick(uint16_t year);
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -715,6 +720,7 @@ void setup() {
 
   pet.begin();
   col.begin();
+  town.begin();
   pet.onRetire = retireToSanctuary;  // despedida -> Santuario
   sdBegin();  // debe ir despues de gfx->begin(): en Guition el SD comparte SCK/MOSI con la pantalla
   thumbs.load();
@@ -1074,6 +1080,18 @@ void handleSerial() {
     if (col.nurseryFull()) Serial.println("guarderia llena");
     Serial.printf("huevos: %u\n", col.eggN);
     Serial.println("DONE");
+  } else if (line == "XNY") {  // prueba: abre ya el Año Nuevo (y se queda abierto)
+    town.forced = true;
+    nyTick(0);
+    Serial.printf("ano nuevo abierto, %lu monedas\n", (unsigned long)town.coins);
+    Serial.println("DONE");
+  } else if (line == "XCOIN") {  // prueba: +500 monedas
+    town.coins += 500;
+    town.save();
+    Serial.println("DONE");
+  } else if (line == "XEXP") {  // prueba: la expedicion en curso vuelve ya
+    if (town.exploring()) { town.exp.startEpoch = 1; town.save(); }
+    Serial.println("DONE");
   } else if (line == "XHATCH") {  // prueba: los huevos incubandose quedan listos
     for (uint8_t i = 0; i < col.eggN; i++)
       if (col.eggs[i].startEpoch) col.eggs[i].startEpoch = 1;
@@ -1126,6 +1144,7 @@ void handleSerial() {
   } else if (line == "WIPE") {
     pet.factoryReset();     // borra NVS y reinicia -> partida nueva (eleccion de inicial)
     col.reset();            // y la coleccion de Navidad (Santuario, Guarderia, buzon)
+    town.reset();           // y el Año Nuevo (monedas, casa, expediciones)
     Serial.println("DONE");
     delay(100);
     ESP.restart();
@@ -1496,6 +1515,7 @@ void onTap(int16_t x, int16_t y) {
       else if (item == 3) pet.feedCandy();
       else pet.feedBerry(item);
       sfxPlay(SFX_EAT);
+      coinsEarn(CO_CARE, 2);
     }
     feedMenuUntil = 0;
     return;
@@ -1921,6 +1941,7 @@ bool render() {
   // drawScene cubre la pantalla completa (LCD_WIDTH x LCD_HEIGHT): sin fillScreen(NEGRO) previo para
   // que un flush DMA solapado nunca capture negro a medias (anti-parpadeo)
   drawScene(pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome, millis(), gNight);
+  drawDecor(gNight);  // Año Nuevo: adornos de la casa
 
   if (pet.ceremony) {
     const DexEntry &d = DEX_TBL[pet.speciesId];
@@ -2129,6 +2150,7 @@ void stepGame() {
     if (++gameMisses >= 3) {
       gameNewHi = (gameScore > pet.gameHi);
       pet.playResult(gameScore);  // actualiza el record y da felicidad
+      coinsEarn(CO_BALL, gameScore / 2 > 30 ? 30 : gameScore / 2);
       sfxPlay(gameNewHi && gameScore > 0 ? SFX_MEDAL : SFX_LEVEL);
       gameOverUntil = millis() + 4000;
     } else {
@@ -2533,6 +2555,7 @@ static void memFinish() {
   uint16_t r = mem.rounds();
   memNewHi = r > pet.memHi;
   memGain = pet.memoryResult(r);
+  coinsEarn(CO_MEMORY, r * 3 > 30 ? 30 : r * 3);
   sfxPlay(memNewHi && r > 0 ? SFX_MEDAL : SFX_LEVEL);
   memOverUntil = millis() + 3800;
 }
@@ -2770,7 +2793,8 @@ static void battleEnd(bool won) {
   bWon = won;
   if (battleMode == 1) {
     pet.dailyBattleResult(won);
-    eggRewardDaily(won);  // Navidad: a veces cae un huevo
+    coinsEarn(won ? CO_DAILY_WIN : CO_DAILY_LOSS, won ? 25 : 8);
+    eggRewardDaily(won);  // Navidad: a veces cae un huevo (su aviso va despues)
   }
   else pet.adventureResult(bWave - 1);
   sfxPlay(won ? SFX_MEDAL : SFX_LEVEL);
@@ -2784,7 +2808,11 @@ static void afterSteps() {
   bShowFoeHp = bFoe.hp;
   if (bFoe.hp == 0) {
     if (battleMode == 1) { battleEnd(true); return; }
-    if (isBossWave(bWave)) eggRewardBoss(bWave);  // los jefes pueden soltar huevos
+    coinsEarn(CO_WAVE, 3);
+    if (isBossWave(bWave)) {
+      coinsEarn(CO_BOSS, 15);
+      eggRewardBoss(bWave);  // los jefes pueden soltar huevos
+    }
     bWave++;                       // oleada superada: un respiro y elegir premio
     waveClearedHeal(bPet, bWave);
     bShowPetHp = bPet.hp;
@@ -3943,6 +3971,7 @@ void drawBath() {
     if (bathPending) {
       bathPending = false;
       pet.clean();
+      coinsEarn(CO_CARE, 2);
       // pose de alegria al quedar limpio
       if (pmd.has(PMD_POSE)) {
         beh.mode = 2;
