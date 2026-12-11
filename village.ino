@@ -20,17 +20,21 @@ uint8_t letterPages = 1;
 PmdMon carePmd;            // la cuidadora (p255.bin, el pack de la regalante)
 bool carePmdTried = false;
 PetRecord hatchedRec;      // recien nacido para la pantalla de bienvenida
-uint8_t nurseryLine = 0;
 uint32_t careWaveAt = 0;   // Nurse El saluda (Pose) desde este instante
 uint32_t hatchAnimAt = 0;  // inicio de la animacion de eclosion
 uint8_t hatchTier = 0;
 #define CARE_WAVE_MS 2200
 #define HATCH_ANIM_MS 2200
-uint32_t nurseryLineAt = 0;
-uint32_t careNodAt = 0;     // asiente un momento cada vez que dice algo nuevo
-uint8_t nurserySit = 0xFF;  // situacion de la frase actual (cambia -> frase nueva)
-#define CARE_NOD_MS 1500
-#define NURSERY_LINE_MS 10000
+uint32_t careNodAt = 0;     // asiente una vez cada vez que habla
+uint32_t careLookAt = 0;    // de vez en cuando mira a su alrededor (idle completo)
+uint32_t careNextChat = 0;  // proxima frase espontanea
+const char *careText = nullptr;  // bocadillo actual (nullptr = callada)
+uint32_t careTextAt = 0;
+#define CARE_NOD_MS 1100
+#define CARE_SAY_MS 7000           // el bocadillo se queda 7 s y desaparece
+#define CARE_CHAT_MIN_MS 45000     // habla sola cada 45-90 s
+#define CARE_CHAT_SPAN_MS 45000
+#define CARE_LOOK_EVERY_MS 14000
 uint32_t gEpochBase = 0, gEpochMs = 0;
 uint32_t gAwayDays = 0;    // dias apagada antes de este arranque (cartas "comeback")
 char *lettersBuf = nullptr;
@@ -40,6 +44,8 @@ uint32_t xmasToastUntil = 0;
 #define SANCT_PER_PAGE 12
 #define MEADOW_BTN_Y 336
 extern int8_t shopSel;
+void careGreet();
+void careSay(const char *t);
 // Año Nuevo (village_ny.ino)
 extern int8_t explorePick;
 extern uint8_t shopPage, homePage;
@@ -312,9 +318,9 @@ void openVillage(uint8_t scr) {
     carePmdTried = true;
     carePmd.load(255, false);
   }
-  if (scr == VS_NURSERY) {  // saluda al llegar, y frase nueva
+  if (scr == VS_NURSERY) {  // saluda y dice algo al llegar
     careWaveAt = millis();
-    nurseryLineAt = 0;
+    careGreet();
   }
 }
 
@@ -331,7 +337,12 @@ static void villageUp() {  // un nivel atras
   switch (villageScr) {
     case VS_HUB: closeVillage(); break;
     case VS_SDETAIL: villageScr = VS_SANCT; galleryPmd.unload(); break;
-    case VS_HATCHED: villageScr = VS_NURSERY; galleryPmd.unload(); careWaveAt = millis(); break;
+    case VS_HATCHED:
+      villageScr = VS_NURSERY;
+      galleryPmd.unload();
+      careWaveAt = millis();
+      careSay("Welcome to the world, little one!");
+      break;
     case VS_HATCHING: break;
     case VS_EXRESULT: villageScr = VS_EXPLORE; galleryPmd.unload(); break;
     case VS_MEADOW: meadowUnload(); villageScr = VS_SANCT; break;
@@ -579,42 +590,60 @@ static void sanctDetailTap(int16_t x, int16_t y) {
 #define INC_X(n) (CX - 86 + (n) * 172)
 #define STORE_Y 340
 
-// lo que dice Nurse El segun lo que pasa en la Guarderia
-static const char *nurserySay(uint32_t now, uint32_t e) {
+// ---------- Nurse El: habla por sucesos, como un NPC ----------
+// Dice algo al llegar, al tocarla, al meter/abrigar un huevo y tras una
+// eclosion; si no pasa nada, solo una frase suelta cada minuto mas o menos.
+// Cada frase: el bocadillo dura CARE_SAY_MS y asiente una vez.
+static uint8_t nurserySituation(uint32_t e) {
+  uint8_t stored = col.eggN - col.incubatingCount();
+  if (col.readyCount(e)) return 0;                                  // hay uno listo
+  if (stored && col.incubatingCount() < INCUBATORS) return 1;       // uno esperando
+  if (col.incubatingCount()) return 2;                              // incubando
+  return 3;                                                         // vacia
+}
+
+void careSay(const char *t) {
+  uint32_t now = millis();
+  careText = t;
+  careTextAt = now;
+  careNodAt = now;
+  careNextChat = now + CARE_CHAT_MIN_MS + random(CARE_CHAT_SPAN_MS);
+}
+
+// frase de ambiente segun la situacion (sin repetir la anterior)
+static const char *careChatLine(uint32_t e) {
   static const char *const EMPTY[] = {
     "No eggs right now.",
-    "Win the daily battle and you might find an egg!",
-    "Adventure bosses sometimes drop eggs.",
-    "I'll keep the incubators warm for you.",
+    "Battles can turn up eggs!",
+    "Bosses sometimes drop eggs.",
+    "I'll keep it warm in here.",
   };
-  static const char *const EMPTY_NY = "Lucky Eggs are in the Shop!";
-  uint8_t stored = col.eggN - col.incubatingCount();
-  uint8_t sit;
-  if (col.readyCount(e)) sit = 0;
-  else if (stored && col.incubatingCount() < INCUBATORS) sit = 1;
-  else if (col.incubatingCount()) sit = 2;
-  else sit = 3;
-  bool fresh = sit != nurserySit || !nurseryLineAt || now - nurseryLineAt > NURSERY_LINE_MS;
-  if (fresh) {
-    nurserySit = sit;
-    nurseryLineAt = now;
-    careNodAt = now;
-    uint8_t n = sit == 2 ? letters.nurseryN
-              : sit == 3 ? (letters.nurseryEmptyN ? letters.nurseryEmptyN : 4 + (town.open() ? 1 : 0)) : 1;
-    uint8_t prev = nurseryLine;
-    nurseryLine = n > 1 ? (uint8_t)random(n) : 0;
-    if (n > 1 && nurseryLine == prev) nurseryLine = (nurseryLine + 1) % n;  // que no se repita
+  static const char *const WARM[] = { "Tap an egg to keep it cosy!", "They're growing nicely." };
+  uint8_t sit = nurserySituation(e);
+  if (sit == 0) return "One's ready! Tap it!";
+  if (sit == 1) return "Tap below to warm an egg.";
+  const char *const *pool;
+  uint8_t n;
+  if (sit == 2) {
+    pool = letters.nurseryN ? letters.nursery : WARM;
+    n = letters.nurseryN ? letters.nurseryN : 2;
+  } else {
+    pool = letters.nurseryEmptyN ? letters.nurseryEmpty : EMPTY;
+    n = letters.nurseryEmptyN ? letters.nurseryEmptyN : 4;
+    if (!letters.nurseryEmptyN && town.open() && random(3) == 0) return "Lucky Eggs are in the Shop!";
   }
-  switch (sit) {
-    case 0: return "One of the eggs is ready! Tap it!";
-    case 1: return "Tap the egg below and I'll start warming it.";
-    case 2:
-      if (letters.nurseryN) return letters.nursery[nurseryLine % letters.nurseryN];
-      return "Tap an egg to keep it warm!";
-    default:
-      if (letters.nurseryEmptyN) return letters.nurseryEmpty[nurseryLine % letters.nurseryEmptyN];
-      return nurseryLine >= 4 ? EMPTY_NY : EMPTY[nurseryLine];
-  }
+  uint8_t k = (uint8_t)random(n);
+  if (n > 1 && pool[k] == careText) k = (k + 1) % n;
+  return pool[k];
+}
+
+void careGreet() {
+  uint32_t e = villageEpoch();
+  static const char *const HI[] = { "Hello! Welcome back.", "Oh, hi there!", "Welcome to the Nursery!" };
+  uint8_t sit = nurserySituation(e);
+  if (sit == 0) careSay("Hi! One of the eggs is ready!");
+  else if (sit == 1) careSay("Hi! Tap below to warm an egg.");
+  else careSay(HI[random(3)]);
 }
 
 static void renderNursery() {
@@ -622,18 +651,29 @@ static void renderNursery() {
   uint32_t now = millis(), e = villageEpoch();
   // cuidadora + bocadillo
   int carex = CX - 112;
-  const char *say = nurserySay(now, e);
+  if (careNextChat && now >= careNextChat) careSay(careChatLine(e));  // frase suelta
+  if (careText && now - careTextAt > CARE_SAY_MS) careText = nullptr;
   if (carePmd.loaded) {
-    // en reposo va a media velocidad (sus 4 frames son muy distintos entre si);
-    // asiente al decir algo nuevo y saluda al llegar
+    // En reposo: quieta, respirando entre sus dos primeros frames (los otros dos
+    // del Idle la giran de lado). Cada ~14 s mira a su alrededor una vez; asiente
+    // una vez al hablar y saluda al llegar.
     uint8_t act = PMD_IDLE;
-    uint32_t t = now / 2;
+    uint32_t t = ((now / 1400) % 2) ? 300 : 100;  // frame 0 / frame 1
+    if (!careLookAt) careLookAt = now;
+    uint32_t lookT = now - careLookAt;
+    if (lookT > CARE_LOOK_EVERY_MS) {
+      uint32_t lt = (lookT - CARE_LOOK_EVERY_MS) / 2;  // a media velocidad, una vuelta
+      if (lt < 940) t = lt;
+      else careLookAt = now;
+    }
     if (careWaveAt && now - careWaveAt < CARE_WAVE_MS && carePmd.has(PMD_POSE)) {
       act = PMD_POSE;
       t = (now - careWaveAt) * 2 / 3;
+      careLookAt = now;
     } else if (careNodAt && now - careNodAt < CARE_NOD_MS && carePmd.has(PMD_NOD)) {
       act = PMD_NOD;
       t = (now - careNodAt) * 2 / 3;
+      careLookAt = now;
     }
     drawPmdActM(carePmd, act, carex, 196, t, true, false, 3);
   } else {  // sin pack: figurita provisional
@@ -645,18 +685,28 @@ static void renderNursery() {
     gfx->fillRoundRect(carex - 26, 132, 52, 60, 14, VL_PINK);
     drawHeart(carex, 156, 7, UI_WHITE);
   }
-  int bx = CX - 50, by = 76, bw = 200;
-  int lines = wrapText(say, bx + 12, by + 30, bw - 24, 2, 22, 0, 4, UI_INK, false);
-  if (lines > 4) lines = 4;
-  int bh = 42 + lines * 22;
-  gfx->fillRoundRect(bx, by, bw, bh, 14, UI_WHITE);
-  gfx->drawRoundRect(bx, by, bw, bh, 14, UI_INK);
-  gfx->fillTriangle(bx, by + 30, bx - 16, by + 40, bx, by + 44, UI_WHITE);
-  gfx->setTextColor(VL_PINK);
-  setSize(1);
-  setCur(bx + 12, by + 10);
-  printT(letters.caretaker);
-  wrapText(say, bx + 12, by + 30, bw - 24, 2, 22, 0, 4, UI_INK, true);
+  if (careText) {
+    // bocadillo: hasta 4 lineas grandes; si la frase es mas larga, letra pequeña
+    int bx = CX - 54, by = 76, bw = 210;
+    uint8_t sz = 2;
+    int lh = 22;
+    int lines = wrapText(careText, bx + 12, by + 30, bw - 24, 2, lh, 0, 4, UI_INK, false);
+    if (lines > 4) {
+      sz = 1;
+      lh = 12;
+      lines = wrapText(careText, bx + 12, by + 30, bw - 24, 1, lh, 0, 8, UI_INK, false);
+      if (lines > 8) lines = 8;
+    }
+    int bh = 40 + lines * lh;
+    gfx->fillRoundRect(bx, by, bw, bh, 14, UI_WHITE);
+    gfx->drawRoundRect(bx, by, bw, bh, 14, UI_INK);
+    gfx->fillTriangle(bx, by + 30, bx - 16, by + 40, bx, by + 44, UI_WHITE);
+    gfx->setTextColor(VL_PINK);
+    setSize(1);
+    setCur(bx + 12, by + 10);
+    printT(letters.caretaker);
+    wrapText(careText, bx + 12, by + 30, bw - 24, sz, lh, 0, sz == 2 ? 4 : 8, UI_INK, true);
+  }
 
   // incubadoras
   for (uint8_t n = 0; n < INCUBATORS; n++) {
@@ -725,17 +775,28 @@ static void nurseryTap(int16_t x, int16_t y) {
       sfxPlay(SFX_TAP);
     } else if (col.warmEgg(i, e)) {
       sfxPlay(SFX_HEART);
-      villageToast("Cosy! A little sooner now", 1600);
+      careSay("Cosy! That'll hatch a bit sooner.");
     } else {
       sfxPlay(SFX_TAP);
-      villageToast("It's nice and warm already", 1600);
+      careSay("It's nice and warm already.");
     }
+    return;
+  }
+  // tocar a Nurse El (o su bocadillo): dice algo
+  if (y < INC_Y - 50 && x < CX + 160) {
+    sfxPlay(SFX_TAP);
+    careSay(careChatLine(e));
     return;
   }
   if (y >= INC_Y - 46) {  // abajo / incubadora vacia: incubar el siguiente
     int8_t s = col.firstStoredEgg();
-    if (s >= 0 && col.incubate(s, e)) sfxPlay(SFX_TAP);
-    else sfxPlay(SFX_DENY);
+    if (s >= 0 && col.incubate(s, e)) {
+      sfxPlay(SFX_TAP);
+      careSay("Into the incubator it goes!");
+    } else if (s < 0 && !col.eggN) {
+      sfxPlay(SFX_DENY);
+      careSay("No eggs to warm yet.");
+    } else sfxPlay(SFX_DENY);
   }
 }
 

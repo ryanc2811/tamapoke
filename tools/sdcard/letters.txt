@@ -81,7 +81,11 @@ subject: Just because
 from: Nurse El
 No reason for this letter. I just wanted to say hello.
 
-# [nursery] lines are said while eggs are warming in the incubators.
+# What Nurse El says in the Nursery. She talks when you arrive, when you tap
+# her, when you warm an egg, and on her own about once a minute.
+# Keep each line short (about 40 letters) so it fits her speech bubble.
+#
+# [nursery] lines are for when eggs are warming in the incubators.
 [nursery]
 The eggs are nice and toasty today.
 I think one of them just wiggled!
@@ -89,9 +93,9 @@ Every egg is a little surprise.
 Have you visited the Sanctuary lately?
 Tap an egg to keep it warm.
 
-# [nursery_empty] lines are said when there are no eggs at all.
+# [nursery_empty] lines are for when there are no eggs at all.
 [nursery_empty]
-No eggs right now. It's very quiet in here!
-Win the daily battle and you might find an egg.
-Adventure bosses sometimes drop eggs, you know.
-I'll keep the incubators warm, just in case.
+It's very quiet in here today.
+Win battles and you might find an egg.
+Adventure bosses sometimes drop eggs.
+I'll keep the incubators warm for you.
