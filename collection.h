@@ -19,6 +19,13 @@ struct PetRecord {
   uint16_t medals = 0, petBestWave = 0;
   uint32_t ageMinutes = 0, xpBonus = 0, bornDay = 0;
   char nick[12] = "";
+  // --- compañia estilo Finch (cada individuo guarda lo suyo) ---
+  uint16_t uid = 0;          // identidad del individuo (recuerdos del album)
+  uint16_t adventures = 0;   // aventuras con energia completadas
+  uint8_t interest[6] = { 0, 0, 0, 0, 0, 0 };  // INT_* (crecen con las elecciones)
+  uint8_t favFood = 0, like = 0, dislike = 0;  // indices de las listas de finch.h
+  uint8_t friendLv = 0;      // hito de amistad alcanzado (0-5)
+  uint8_t reserved[16] = { 0 };  // para futuras actualizaciones sin migrar
 };
 enum : uint8_t { PR_SHINY = 1, PR_FOUNDER = 2, PR_BERRY = 4, PR_NEW = 8 };
 
@@ -111,6 +118,7 @@ public:
 
 private:
   Preferences prefs;
+  void loadRecords();
 };
 
 // recompensas de huevos

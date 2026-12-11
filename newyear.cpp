@@ -86,7 +86,7 @@ bool Town::checkUnlock(uint16_t year) {
 }
 
 uint16_t Town::earn(uint8_t source, uint16_t amount, uint32_t today) {
-  if (!unlocked || !amount) return 0;
+  if (!amount) return 0;  // las monedas se ganan desde Navidad; la Tienda abre en Año Nuevo
   if (source == CO_CARE) {
     if (careDay != today) { careDay = today; careToday = 0; }
     if (careToday >= CARE_COIN_CAP) return 0;

@@ -2,6 +2,7 @@
 #include "dex.h"
 #include "pet.h"
 #include <string.h>
+#include <stdlib.h>
 
 static const char *const TRAITS[TRAIT_COUNT] = {
   "Gentle", "Playful", "Brave", "Sleepy", "Curious", "Cheeky", "Shy", "Cheerful",
@@ -21,7 +22,7 @@ void Collection::begin() {
   prefs.begin("tpcol", false);
   sanctN = prefs.getUChar("sn", 0);
   if (sanctN > SANCT_MAX) sanctN = SANCT_MAX;
-  if (sanctN) prefs.getBytes("sanct", sanct, sizeof(PetRecord) * sanctN);
+  if (sanctN) loadRecords();
   eggN = prefs.getUChar("en", 0);
   if (eggN > NURSERY_MAX) eggN = NURSERY_MAX;
   if (eggN) prefs.getBytes("eggs", eggs, sizeof(EggSlot) * eggN);
@@ -34,6 +35,27 @@ void Collection::begin() {
   events = prefs.getUInt("ev", 0);
   lastRandomLetterDay = prefs.getUInt("rld", 0);
   clockOk = prefs.getBool("clk", false);
+}
+
+// el tamaño de PetRecord puede cambiar entre versiones: se lee el blob tal
+// cual y cada registro copia lo que tenga en comun (lo nuevo queda por defecto)
+void Collection::loadRecords() {
+  size_t len = prefs.getBytesLength("sanct");
+  if (!len || !sanctN) { sanctN = 0; return; }
+  size_t old = len / sanctN;
+  if (old == sizeof(PetRecord)) {
+    prefs.getBytes("sanct", sanct, sizeof(PetRecord) * sanctN);
+    return;
+  }
+  uint8_t *raw = (uint8_t *)malloc(len);
+  if (!raw) { sanctN = 0; return; }
+  prefs.getBytes("sanct", raw, len);
+  size_t n = old < sizeof(PetRecord) ? old : sizeof(PetRecord);
+  for (uint8_t i = 0; i < sanctN; i++) {
+    sanct[i] = PetRecord();
+    memcpy((void *)&sanct[i], raw + i * old, n);
+  }
+  free(raw);
 }
 
 void Collection::save() {
@@ -171,6 +193,11 @@ void newbornRecord(int16_t species, bool shiny, uint32_t today, PetRecord &r) {
   r.geneDef = 90 + random(21);
   r.geneSpe = 90 + random(21);
   r.bornDay = today;
+  r.uid = (uint16_t)(1 + random(65535));
+  r.interest[random(6)] = 1;
+  r.favFood = (uint8_t)random(8);
+  r.like = (uint8_t)random(10);
+  r.dislike = (uint8_t)random(8);
 }
 
 bool Collection::hatchEgg(uint8_t idx, uint32_t nowEpoch, uint32_t today, PetRecord &out) {

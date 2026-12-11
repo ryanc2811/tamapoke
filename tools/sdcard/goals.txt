@@ -1,0 +1,19 @@
+# TamaPoke self-care goals - edit me!
+# ------------------------------------------------------------------
+# One goal per line, then | and which days it's for:
+#   daily, weekdays, weekends, or days like: mon wed fri
+# Keep each goal short (about 25 letters) so it fits on screen.
+# Up to 12 goals. She can add, edit, pause or delete goals on the
+# TamaPoke itself; once she does, this file no longer replaces hers.
+#
+# Send it to the board with:
+#   ~/tp-venv/bin/python tools/send_sd.py --goals tools/sdcard/goals.txt
+# ------------------------------------------------------------------
+
+Drink a glass of water | daily
+Step outside for a bit | daily
+Have a good stretch | daily
+Eat something yummy | daily
+Do something just for you | daily
+Tidy one small thing | weekdays
+Text someone you love | weekends

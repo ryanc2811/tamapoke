@@ -19,6 +19,7 @@ enum Sfx : uint8_t {
 
 void audioBegin();          // init ES8311 + I2S + amplificador + tarea de audio
 void sfxPlay(uint8_t id);   // encola un efecto (no bloquea el loop)
+void audioSetQuiet(bool q);  // horas de silencio: ningun efecto
 void audioSetEnabled(bool on);
 bool audioEnabled();
 // niveles de volumen de ajustes (#21): 0 = alto (el de siempre), 1 = medio, 2 = bajo

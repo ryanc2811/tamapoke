@@ -57,6 +57,9 @@ static uint8_t parseTrigger(const char *t, uint16_t &arg) {
   if (k == 8 && !strncmp(t, "comeback", 8)) return arg ? LT_COMEBACK : LT_NONE;
   if (k == 3 && !strncmp(t, "dex", 3)) return LT_DEX;
   if (k == 9 && !strncmp(t, "sanctuary", 9)) return LT_SANCT;
+  if (k == 10 && !strncmp(t, "friendship", 10)) return arg && arg <= 5 ? LT_FRIEND : LT_NONE;
+  if (k == 5 && !strncmp(t, "goals", 5)) return LT_GOALS;
+  if (k == 10 && !strncmp(t, "adventures", 10)) return LT_ADVENTURES;
   return LT_NONE;
 }
 
@@ -220,6 +223,9 @@ bool letterDue(const Letter &l, const LetterCtx &c) {
     case LT_COMEBACK: return c.clockOk && c.awayDays >= l.arg;
     case LT_DEX: return c.dexCount >= l.arg;
     case LT_SANCT: return c.sanctCount >= l.arg;
+    case LT_FRIEND: return c.friendLv >= l.arg;
+    case LT_GOALS: return c.goalsDone >= l.arg;
+    case LT_ADVENTURES: return c.adventures >= l.arg;
     default: return false;  // LT_RANDOM se elige aparte
   }
 }

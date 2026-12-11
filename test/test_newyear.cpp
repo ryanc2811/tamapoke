@@ -21,14 +21,14 @@ TEST(newyear, cerrado_hasta_el_1_de_enero) {
   Town t;
   t.begin();
   CHECK(!t.checkUnlock(2026));
-  CHECK_EQ(t.earn(CO_DAILY_WIN, 25, 10), (uint16_t)0);  // cerrado: no se gana nada
+  CHECK_EQ(t.earn(CO_DAILY_WIN, 25, 10), (uint16_t)25);  // se ahorra desde Navidad
   CHECK(t.checkUnlock(2027));
-  CHECK_EQ(t.coins, (uint32_t)NY_GIFT_COINS);
+  CHECK_EQ(t.coins, (uint32_t)NY_GIFT_COINS + 25);
   CHECK(!t.checkUnlock(2027));  // el regalo solo una vez
   Town u;
   u.begin();
   CHECK(u.open());
-  CHECK_EQ(u.coins, (uint32_t)NY_GIFT_COINS);
+  CHECK_EQ(u.coins, (uint32_t)NY_GIFT_COINS + 25);
 }
 
 TEST(newyear, forzado_para_probar) {

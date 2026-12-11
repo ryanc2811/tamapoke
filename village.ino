@@ -143,6 +143,9 @@ void checkMail() {
   c.events = col.events;
   c.dexCount = pet.registeredCount();
   c.sanctCount = col.sanctN + (pet.isEgg() ? 0 : 1);
+  c.friendLv = pet.isEgg() ? 0 : pet.friendLv;
+  c.goalsDone = comp.goalsDoneTotal;
+  c.adventures = pet.adventures;
   c.newDay = true;
   nyTick(yearNow);
   uint8_t before = col.unreadCount();
@@ -190,7 +193,11 @@ static bool stashActiveEgg() {
 }
 
 void retireToSanctuary(const PetRecord &r) {
-  if (!col.addToSanctuary(r)) villageToast("Sanctuary is full", 2500);
+  if (!col.addToSanctuary(r)) { villageToast("Sanctuary is full", 2500); return; }
+  char m[44];
+  snprintf(m, sizeof(m), "%s moved to the Sanctuary", r.nick[0] ? r.nick : dexName(r.species));
+  uint32_t e = villageEpoch();
+  comp.remember(e ? clockLocalDay(e) : 0, MEM_OTHER, r.species, r.uid, m);
 }
 
 // ---------- utilidades de dibujo ----------
@@ -767,6 +774,11 @@ static void nurseryTap(int16_t x, int16_t y) {
       }
       pet.registerHatched(r.species, r.flags & PR_SHINY);
       coinsEarn(CO_HATCH, 10);
+      {
+        char m[44];
+        snprintf(m, sizeof(m), "%s hatched in the Nursery", dexName(r.species));
+        comp.remember(clockLocalDay(e), MEM_HATCH, r.species, r.uid, m);
+      }
       hatchedRec = r;
       hatchTier = tierBefore;
       galleryPmd.load((uint8_t)r.species, r.flags & PR_SHINY);

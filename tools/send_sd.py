@@ -5,6 +5,7 @@
   python3 tools/send_sd.py --port /dev/cu.usbmodem101
   python3 tools/send_sd.py --ls             # lista lo que hay en la SD
   python3 tools/send_sd.py --letters tools/sdcard/letters.txt   # solo las cartas
+  python3 tools/send_sd.py --goals tools/sdcard/goals.txt       # solo los objetivos
 """
 import argparse
 import glob
@@ -37,6 +38,7 @@ def main():
     ap.add_argument('--port')
     ap.add_argument('--ls', action='store_true')
     ap.add_argument('--letters', help='envia solo este fichero de cartas (mons/letters.txt)')
+    ap.add_argument('--goals', help='envia solo este fichero de objetivos (mons/goals.txt)')
     args = ap.parse_args()
 
     port = args.port or find_port()
@@ -50,8 +52,12 @@ def main():
         wait_line(ser, 'DONE', 5)
         return
 
-    if args.letters:
-        files = [(args.letters, 'mons/letters.txt')]
+    if args.letters or args.goals:
+        files = []
+        if args.letters:
+            files.append((args.letters, 'mons/letters.txt'))
+        if args.goals:
+            files.append((args.goals, 'mons/goals.txt'))
     else:
         files = sorted(glob.glob(os.path.join(os.path.dirname(__file__), 'sdcard', 'mons', '*.bin')))
         if not files:
@@ -60,6 +66,9 @@ def main():
         letters = os.path.join(os.path.dirname(__file__), 'sdcard', 'letters.txt')
         if os.path.exists(letters):
             files.append((letters, 'mons/letters.txt'))
+        goals = os.path.join(os.path.dirname(__file__), 'sdcard', 'goals.txt')
+        if os.path.exists(goals):
+            files.append((goals, 'mons/goals.txt'))
 
     for path, name in files:
         size = os.path.getsize(path)

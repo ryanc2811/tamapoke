@@ -191,7 +191,10 @@ void audioBegin() {
 
 bool audioBusy() { return gAmpHold && (int32_t)(gAmpHoldUntil - millis()) > 0; }
 
+static bool gQuietNow = false;  // horas de silencio de la compañia
+void audioSetQuiet(bool q) { gQuietNow = q; }
 void sfxPlay(uint8_t id) {
+  if (gQuietNow) return;
   if (gReady && gOn && gQ) {
     if (gIdle) {  // un aviso en reposo (p. ej. "listo para evolucionar") tiene que oirse
       gAmpHoldUntil = millis() + 4000;
@@ -239,6 +242,7 @@ static bool gOn = true;
 static uint8_t gVol = 0;  // solo en RAM: sin altavoz no hay nada que persistir
 void audioBegin() {}
 void sfxPlay(uint8_t) {}
+void audioSetQuiet(bool) {}
 void audioSetEnabled(bool on) { gOn = on; }
 bool audioEnabled() { return gOn; }
 void audioSetVolume(uint8_t level) { gVol = level % VOL_LEVELS; }

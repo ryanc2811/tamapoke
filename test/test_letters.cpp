@@ -176,3 +176,21 @@ TEST(letters, frases_sin_huevos_y_comentarios) {
   CHECK_EQ(lb.nurseryN, (uint8_t)1);
   free(b);
 }
+
+TEST(letters, disparadores_de_compania) {
+  const char *s = "[friendship:3]\nsubject: Close\nYes\n[goals:10]\nsubject: Ten\nYay\n[adventures:5]\nsubject: Five\nGo\n[friendship:9]\nsubject: Bad\nNo\n";
+  char *b = dupBuf(s);
+  LetterBook lb;
+  lb.parse(b, strlen(s));
+  CHECK_EQ(lb.count, (uint8_t)3);
+  LetterCtx c;
+  c.friendLv = 2;
+  CHECK(!letterDue(lb.letters[0], c));
+  c.friendLv = 3;
+  CHECK(letterDue(lb.letters[0], c));
+  c.goalsDone = 10;
+  CHECK(letterDue(lb.letters[1], c));
+  c.adventures = 4;
+  CHECK(!letterDue(lb.letters[2], c));
+  free(b);
+}

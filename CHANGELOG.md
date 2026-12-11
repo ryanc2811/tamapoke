@@ -8,6 +8,16 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ## [Unreleased]
 
+### Added (Today: Finch-style companionship)
+
+- Today screen with self-care goals (from `goals.txt` and editable on the device), optional mood check-ins
+  and a private mood calendar, energy-powered story adventures with choices, breathing, cuddles and
+  encouragement.
+- Per-Pokémon personality (favourite food, likes, dislikes, interests), friendship milestones and adventures,
+  kept in the Sanctuary.
+- Memories scrapbook, holiday mode, quiet hours, optional reminders, and new letter triggers.
+- Gentle mode: no running away, no care mistakes, and needs never drop below 20.
+
 ### Added (Love Ball Christmas update)
 
 - **Love Village** (swipe sideways): Pokédex, **Sanctuary**, **Nursery** and **Post Office**.

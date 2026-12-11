@@ -23,6 +23,7 @@ enum LetterTrigger : uint8_t {
   LT_NONE = 0, LT_START, LT_FIRST_HATCH, LT_FIRST_EVO, LT_FIRST_SHINY,
   LT_FIRST_WIN, LT_WAVE10, LT_NURSERY_HATCH, LT_FIRST_SANCT,
   LT_DAYS, LT_DATE, LT_COMEBACK, LT_DEX, LT_SANCT, LT_RANDOM,
+  LT_FRIEND, LT_GOALS, LT_ADVENTURES,
 };
 
 struct Letter {
@@ -62,6 +63,9 @@ struct LetterCtx {
   uint16_t sanctCount = 0;
   bool newDay = false;        // primera comprobacion de hoy (cartas al azar)
   bool clockOk = true;        // fecha real: sin ella no cuentan fechas ni dias
+  uint8_t friendLv = 0;       // hito de amistad del compañero actual
+  uint16_t goalsDone = 0;     // objetivos de autocuidado cumplidos (total)
+  uint16_t adventures = 0;    // aventuras del compañero actual
 };
 
 // identidad con la que se guarda en el buzon (las de fecha cambian cada año)

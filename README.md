@@ -43,6 +43,30 @@
 > - Test commands on the serial console: `XEGG` adds an egg, `XHATCH` makes incubating eggs ready, `XMAIL`
 >   reloads the letters.
 >
+> **Today: Finch-style companionship (tap the heart icon on the right of the main screen).** Built around
+> rewarding company, never obligation:
+> - **Gentle mode** is always on. Your Pokémon never runs away, nothing counts as a care mistake, and its needs
+>   never drop below 20. **Holiday mode** (Today → More) freezes its needs entirely. Coming back after time
+>   away gets a happy welcome, never guilt.
+> - **Self-care goals:** your list comes from `tools/sdcard/goals.txt` (`send_sd.py --goals ...`), up to 12,
+>   with days (daily, weekdays, weekends or `mon wed fri`). She can add, rename, pause, reschedule or delete
+>   goals on the TamaPoke. Once she edits them, the file no longer replaces hers. Ticking one gives adventure
+>   energy, a little friendship and 2 coins.
+> - **Mood check-ins** (optional, morning and evening) with five faces. Her Pokémon answers kindly and
+>   suggests breathing on low days. A private **mood calendar** sits under More, and check-ins can be turned off.
+> - **Adventures:** energy comes from goals (25 each), care, minigames, battles, check-ins and breathing.
+>   Goals help but are never required. At full energy her buddy goes on a short story adventure with a choice
+>   that grows its interests (Nature, Cooking, Art, Exploring, Friends, Music), and comes back with coins,
+>   sometimes a discovery or an egg.
+> - **Breathe** (4-2-6 breathing with her Pokémon), **Cuddle**, and gentle encouragement that depends on her
+>   mood, the time of day and how close they are.
+> - Every Pokémon has its own personality: a favourite food, a like, a dislike, interests, a friendship level
+>   (Friends → Soulmates, with a little gift at each) and its own adventures. All of it stays with it in the
+>   Sanctuary. The **Memories** scrapbook collects hatches, evolutions, adventures, finds and milestones.
+> - Optional **reminders** (10am, 3pm, 7pm, only if goals are left) and **quiet hours** that also mute sounds.
+> - New letter triggers: `[friendship:1-5]`, `[goals:N]` (goals completed) and `[adventures:N]`.
+> - Coins are earned from Christmas onwards, so she has savings when the Shop opens at New Year.
+>
 > **New Year update (opens by itself on 1 January 2027).** On New Year's Day the village grows. There's a New
 > Year letter (`[date:01-01]` in `letters.txt`), a gift of 250 coins, and three new places:
 > - **Coins:** daily battle (25 for a win, 8 for a loss), Adventure (3 a wave, +15 for a boss), the ball and

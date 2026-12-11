@@ -45,6 +45,7 @@
 #include "collection.h"  // edicion de Navidad: Santuario, Guarderia, cartas
 #include "letters.h"
 #include "newyear.h"  // Año Nuevo: monedas, tienda, casa, expediciones
+#include "finch.h"    // compañia estilo Finch: objetivos, animo, aventuras
 #include "sdmon.h"
 #include "rtcbat.h"
 #include "batcurve.h"
@@ -261,6 +262,17 @@ void eggRewardDaily(bool won);
 void eggRewardBoss(uint16_t wave);
 extern uint32_t gAwayDays;
 Town town;
+Companion comp;
+bool todayOpen = false;
+void renderToday();
+void todayTap(int16_t x, int16_t y);
+void todaySwipe(int dir);
+void openToday();
+void drawTodayIcon();
+bool todayIconTap(int16_t x, int16_t y);
+void companionTick();
+void companionEnergy(uint8_t src, uint8_t amount);
+void companionBoot();
 void drawDecor(bool night);
 void coinsEarn(uint8_t src, uint16_t amount);
 void nyTick(uint16_t year);
@@ -729,6 +741,7 @@ void setup() {
   pet.begin();
   col.begin();
   town.begin();
+  comp.begin();
   pet.onRetire = retireToSanctuary;  // despedida -> Santuario
   sdBegin();  // debe ir despues de gfx->begin(): en Guition el SD comparte SCK/MOSI con la pantalla
   thumbs.load();
@@ -766,7 +779,9 @@ void setup() {
   pet.syncClock(e);
   villageClockTick(e);
   lettersLoad();
+  companionBoot();  // objetivos del SD, modo amable, bienvenida
   checkMail();
+  companionTick();
   startBootTimeSync();  // background: Wi-Fi NTP, else the paired phone over BLE
 
   audioBegin();  // ES8311 + I2S + amplificador (suena un jingle de arranque)
@@ -874,6 +889,7 @@ void loop() {
     if (e) pet.lastSeenEpoch = e;
     villageClockTick(e);
     checkMail();  // cartas nuevas segun el dia y los logros
+    companionTick();  // recuerdos, amistad, recordatorios, horas de silencio
   }
 
   // latido de salud cada 5 min (para el soak test; se descarta si no hay monitor)
@@ -1156,6 +1172,7 @@ void handleSerial() {
     pet.factoryReset();     // borra NVS y reinicia -> partida nueva (eleccion de inicial)
     col.reset();            // y la coleccion de Navidad (Santuario, Guarderia, buzon)
     town.reset();           // y el Año Nuevo (monedas, casa, expediciones)
+    comp.reset();           // y la compañia (objetivos, animo, album)
     Serial.println("DONE");
     delay(100);
     ESP.restart();
@@ -1368,7 +1385,7 @@ void handleTouch() {
     tXl = x;
     tYl = y;
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
-    if (!holdFired && !swallowGesture && !galleryOpen && !villageOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
+    if (!holdFired && !swallowGesture && !galleryOpen && !villageOpen && !todayOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
         !battleOpen && !playMenuUntil && millis() - tStart > 3000 &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
@@ -1393,7 +1410,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || galleryOpen || villageOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
+  if (gameOpen || galleryOpen || villageOpen || todayOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1416,6 +1433,7 @@ void onSwipe(int dir) {
     cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
     return;
   }
+  if (todayOpen) { todaySwipe(dir); return; }
   if (!galleryOpen) {
     // Navidad: deslizar de lado abre el pueblo (la Pokedex es una de sus casas)
     if (villageOpen) villageSwipe(dir);
@@ -1460,6 +1478,10 @@ void onTap(int16_t x, int16_t y) {
   }
   if (villageOpen) {
     villageTap(x, y);
+    return;
+  }
+  if (todayOpen) {
+    todayTap(x, y);
     return;
   }
   if (kbOpen) {
@@ -1527,6 +1549,7 @@ void onTap(int16_t x, int16_t y) {
       else pet.feedBerry(item);
       sfxPlay(SFX_EAT);
       coinsEarn(CO_CARE, 2);
+      companionEnergy(EN_CARE, 3);
     }
     feedMenuUntil = 0;
     return;
@@ -1536,6 +1559,7 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (villageIconTap(x, y)) return;  // carta nueva / huevo listo
+  if (todayIconTap(x, y)) return;    // Today: objetivos, animo, aventuras
   if (pet.isEgg()) {
     pet.eggTap();
     sfxPlay(SFX_TAP);
@@ -1855,7 +1879,7 @@ void printT(const char *s) {
 // mientras su "clave" no cambie no se repintan ni se vuelcan por QSPI.
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
-  if (galleryOpen || villageOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
+  if (galleryOpen || villageOpen || todayOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -1917,6 +1941,10 @@ bool render() {
   }
   if (villageOpen) {
     renderVillage();
+    return true;
+  }
+  if (todayOpen) {
+    renderToday();
     return true;
   }
   if (memOpen) {
@@ -1988,6 +2016,7 @@ bool render() {
     setCur(centerX(reg, 2), 348);
     printT(reg);
     drawVillageIcons();
+    drawTodayIcon();
   } else {
     const DexEntry &d = DEX_TBL[pet.speciesId];
     char name[28];
@@ -2003,6 +2032,7 @@ bool render() {
     drawBars();
     drawButtons();
     drawVillageIcons();
+    drawTodayIcon();
     drawCelebration();
     if (pet.wantEvolveButton()) drawEvolveButton();        // CTA rojo: evolucionar
     else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
@@ -2162,6 +2192,7 @@ void stepGame() {
       gameNewHi = (gameScore > pet.gameHi);
       pet.playResult(gameScore);  // actualiza el record y da felicidad
       coinsEarn(CO_BALL, gameScore / 2 > 30 ? 30 : gameScore / 2);
+      companionEnergy(EN_GAME, 10);
       sfxPlay(gameNewHi && gameScore > 0 ? SFX_MEDAL : SFX_LEVEL);
       gameOverUntil = millis() + 4000;
     } else {
@@ -2567,6 +2598,7 @@ static void memFinish() {
   memNewHi = r > pet.memHi;
   memGain = pet.memoryResult(r);
   coinsEarn(CO_MEMORY, r * 3 > 30 ? 30 : r * 3);
+  companionEnergy(EN_GAME, 10);
   sfxPlay(memNewHi && r > 0 ? SFX_MEDAL : SFX_LEVEL);
   memOverUntil = millis() + 3800;
 }
@@ -2805,6 +2837,7 @@ static void battleEnd(bool won) {
   if (battleMode == 1) {
     pet.dailyBattleResult(won);
     coinsEarn(won ? CO_DAILY_WIN : CO_DAILY_LOSS, won ? 25 : 8);
+    companionEnergy(EN_GAME, 10);
     eggRewardDaily(won);  // Navidad: a veces cae un huevo (su aviso va despues)
   }
   else pet.adventureResult(bWave - 1);
@@ -3983,6 +4016,7 @@ void drawBath() {
       bathPending = false;
       pet.clean();
       coinsEarn(CO_CARE, 2);
+      companionEnergy(EN_CARE, 3);
       // pose de alegria al quedar limpio
       if (pmd.has(PMD_POSE)) {
         beh.mode = 2;

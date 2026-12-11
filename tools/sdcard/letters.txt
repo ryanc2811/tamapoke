@@ -20,6 +20,10 @@
 #   [dex:50]             50 Pokemon registered in the Pokedex
 #   [sanctuary:10]       10 Pokemon living in the Sanctuary
 #   [random]             one may arrive on a random day
+#   [friendship:3]       her buddy reaches friendship level 3 (1-5:
+#                        Friends, Good, Close, Best friends, Soulmates)
+#   [goals:20]           20 self-care goals ticked off in total
+#   [adventures:5]       her buddy has been on 5 adventures
 #
 # The [nursery] and [nursery_empty] sections at the bottom are what Nurse El
 # says in the Nursery (one line each).

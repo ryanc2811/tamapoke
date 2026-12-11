@@ -97,6 +97,18 @@ public:
   uint8_t trait = 0;           // personalidad (traitName)
   uint8_t recFlags = 0;        // PR_FOUNDER... (collection.h)
   uint32_t bornDay = 0;        // dia local en que nacio
+  // --- compañia estilo Finch (del individuo; viaja con el en PetRecord) ---
+  uint16_t uid = 0;
+  uint16_t adventures = 0;
+  uint8_t interest[6] = { 0, 0, 0, 0, 0, 0 };
+  uint8_t favFood = 0, like = 0, dislike = 0;
+  uint8_t friendLv = 0;
+  // modo amable: sin escapadas ni descuidos y con suelo en las barras; en
+  // vacaciones las necesidades se congelan (lo activa el sketch)
+  bool gentle = false;
+  bool holiday = false;
+  void rollPersonality();      // gustos al nacer
+  void gainBond(uint8_t amt) { addBond(amt); }  // compañia (con el tope diario)
   // se llama al acabar una despedida (no escapada/liberacion): va al Santuario
   void (*onRetire)(const PetRecord &r) = nullptr;
   void toRecord(PetRecord &r) const;
@@ -104,6 +116,7 @@ public:
   void registerHatched(int16_t dex, bool sh);  // nacido en la Guarderia
   // Año Nuevo: premio de la tienda (suma con tope 0-100, corazones y guarda)
   void applyBoost(int8_t dFull, int8_t dJoy, int8_t dEne, int8_t dHyg);
+  bool canSwapAny() const { return ceremony == CER_NONE; }
   bool canSwap() const { return !isEgg() && ceremony == CER_NONE && !evolving(); }
   // huevo activo -> Guarderia (especie y shiny ocultos)
   int16_t eggSpecies() const { return eggTarget; }

@@ -175,6 +175,12 @@ void Pet::tick() {
 
   if (ageMinutes % MINUTES_PER_LEVEL == 0) sfxPlay(SFX_LEVEL);  // subio de nivel (despierto)
 
+  // vacaciones: las necesidades no bajan (vuelve como la dejaste)
+  if (holiday) {
+    if (++ticksSinceSave >= 5) pendingSave = true;
+    return;
+  }
+
   fullness = clamp100(fullness - 2);
   energy = clamp100(energy - 1);
   if (fullness > 40 && poops < 3 && random(100) < 15) poops++;
@@ -199,10 +205,18 @@ void Pet::tick() {
   if (hygiene < 30) dJoy -= 2;
   joy = clamp100(joy + dJoy);
 
+  // modo amable: nada baja de 20; la compañia no castiga
+  if (gentle) {
+    if (fullness < 20) fullness = 20;
+    if (joy < 20) joy = 20;
+    if (energy < 20) energy = 20;
+    if (hygiene < 20) hygiene = 20;
+  }
+
   // Descuido: dejar una estadistica por los suelos cuenta como error de
   // cuidado (con enfriamiento para no contar el mismo descuido cada minuto)
   if (mistakeCooldown > 0) mistakeCooldown--;
-  if (lowestStat() <= 10 && mistakeCooldown == 0) {
+  if (!gentle && lowestStat() <= 10 && mistakeCooldown == 0) {
     if (careMistakes < 255) careMistakes++;  // uint8_t: con tope, que no vuelva a 0 (como #48)
     mistakeCooldown = 60;
     if (bond > 1) bond--;  // el descuido enfria el vinculo, pero sin arrasarlo:
@@ -214,7 +228,7 @@ void Pet::tick() {
 
   // abandono total: con TODO a cero durante una hora queda lista para escaparse;
   // NO se va sola, la dispara el usuario con el boton (final triste, lo presencia)
-  if (fullness == 0 && joy == 0 && energy == 0 && hygiene == 0) {
+  if (!gentle && fullness == 0 && joy == 0 && energy == 0 && hygiene == 0) {
     if (neglectTicks < RUNAWAY_TICKS) neglectTicks++;
   } else {
     neglectTicks = 0;  // un solo cuidado la salva
@@ -451,6 +465,7 @@ void Pet::hatch() {
   nick[0] = 0;
   trait = (uint8_t)random(TRAIT_COUNT);
   bornDay = today();
+  rollPersonality();
   // el primero de todos (Bumpy) lleva la cinta de fundador para siempre
   recFlags = registeredCount() == 0 ? PR_FOUNDER : 0;
   registerSpecies(speciesId);  // criado = registrado en la pokedex
@@ -751,6 +766,13 @@ void Pet::save() {
   prefs.putUShort("pbw", petBestWave);
   prefs.putString("nick", nick);
   prefs.putUChar("trait", trait);
+  prefs.putUShort("uid", uid);
+  prefs.putUShort("advn", adventures);
+  prefs.putBytes("intr", interest, sizeof(interest));
+  prefs.putUChar("ffood", favFood);
+  prefs.putUChar("like", like);
+  prefs.putUChar("dlike", dislike);
+  prefs.putUChar("frlv", friendLv);
   prefs.putUChar("rflg", recFlags);
   prefs.putUInt("born", bornDay);
 }
@@ -813,6 +835,14 @@ void Pet::load() {
   advBest = prefs.getUShort("advb", 0);
   petBestWave = prefs.getUShort("pbw", 0);
   prefs.getString("nick", nick, sizeof(nick));
+  uid = prefs.getUShort("uid", 0);
+  adventures = prefs.getUShort("advn", 0);
+  if (prefs.isKey("intr")) prefs.getBytes("intr", interest, sizeof(interest));
+  favFood = prefs.getUChar("ffood", 0);
+  like = prefs.getUChar("like", 0);
+  dislike = prefs.getUChar("dlike", 0);
+  friendLv = prefs.getUChar("frlv", 0);
+  if (!uid && speciesId >= 1) rollPersonality();  // guardado anterior a la compañia
   if (prefs.isKey("trait")) {
     trait = prefs.getUChar("trait", 0);
     recFlags = prefs.getUChar("rflg", 0);
@@ -844,6 +874,13 @@ void Pet::toRecord(PetRecord &r) const {
   r.ageMinutes = ageMinutes;
   r.xpBonus = xpBonus;
   r.bornDay = bornDay;
+  r.uid = uid;
+  r.adventures = adventures;
+  memcpy(r.interest, interest, sizeof(interest));
+  r.favFood = favFood;
+  r.like = like;
+  r.dislike = dislike;
+  r.friendLv = friendLv;
   strncpy(r.nick, nick, sizeof(r.nick) - 1);
   r.nick[sizeof(r.nick) - 1] = 0;
 }
@@ -871,6 +908,14 @@ void Pet::fromRecord(const PetRecord &r) {
   ageMinutes = r.ageMinutes;
   xpBonus = r.xpBonus;
   bornDay = r.bornDay;
+  uid = r.uid;
+  adventures = r.adventures;
+  memcpy(interest, r.interest, sizeof(interest));
+  favFood = r.favFood;
+  like = r.like;
+  dislike = r.dislike;
+  friendLv = r.friendLv;
+  if (!uid) rollPersonality();
   memcpy(nick, r.nick, sizeof(nick));
   nick[sizeof(nick) - 1] = 0;
   // vuelve descansado y contento del Santuario
@@ -910,4 +955,16 @@ void Pet::applyBoost(int8_t dFull, int8_t dJoy, int8_t dEne, int8_t dHyg) {
   heartUntil = millis() + HEART_MS;
   addBond(1);
   save();
+}
+
+// gustos del individuo (las listas de nombres estan en finch.h)
+void Pet::rollPersonality() {
+  uid = (uint16_t)(1 + random(65535));
+  adventures = 0;
+  memset(interest, 0, sizeof(interest));
+  interest[random(6)] = 1;  // nace con una pequeña inclinacion
+  favFood = (uint8_t)random(8);
+  like = (uint8_t)random(10);
+  dislike = (uint8_t)random(8);
+  friendLv = 0;
 }
