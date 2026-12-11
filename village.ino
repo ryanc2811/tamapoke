@@ -483,6 +483,10 @@ static void renderSanctuary() {
       printT("*");
     }
     if (r.flags & PR_FOUNDER) drawHeart(x + 12, y + 10, 6, VL_PINK);
+    if (r.flags & PR_HOME) {  // casita: vive en casa
+      gfx->fillTriangle(x + 4, y + 70, x + 20, y + 70, x + 12, y + 60, 0x5DCD);
+      gfx->fillRect(x + 6, y + 70, 12, 8, 0x5DCD);
+    }
     if (r.flags & PR_NEW) gfx->fillCircle(x + 68, y + 66, 6, UI_BAR_BAD);
   }
   uint8_t np = sanctPages();
@@ -558,17 +562,36 @@ static void renderSanctDetail() {
     printCenteredFit(l, 318, 340, VL_GREY);
   }
   bool can = pet.isEgg() ? !col.nurseryFull() : pet.canSwap();
-  gfx->fillRoundRect(CX - 120, SWAP_BTN_Y, 240, 46, 14, can ? VL_PINK : UI_TRACK);
+  gfx->fillRoundRect(CX - 156, SWAP_BTN_Y, 150, 46, 14, can ? VL_PINK : UI_TRACK);
   gfx->setTextColor(UI_WHITE);
   setSize(2);
-  const char *b = "Be my buddy!";
-  setCur(centerX(b, 2), SWAP_BTN_Y + 15);
-  printT(b);
+  setCur(CX - 81 - textW("Buddy!", 2) / 2, SWAP_BTN_Y + 15);
+  printT("Buddy!");
+  bool home = r.flags & PR_HOME;
+  bool canHome = home || col.homeCount() < HOME_MATES;
+  gfx->fillRoundRect(CX + 6, SWAP_BTN_Y, 150, 46, 14, canHome ? 0x5DCD : UI_TRACK);
+  const char *hb = home ? "Sanctuary" : "Live home";
+  setCur(CX + 81 - textW(hb, 2) / 2, SWAP_BTN_Y + 15);
+  printT(hb);
+  if (home) printCenteredFit("Lives at home with you", 340, 300, 0x5DCD);
   villageBack(414);
 }
 
 static void sanctDetailTap(int16_t x, int16_t y) {
-  if (y >= SWAP_BTN_Y && y <= SWAP_BTN_Y + 46 && x >= CX - 120 && x <= CX + 120) {
+  if (y >= SWAP_BTN_Y && y <= SWAP_BTN_Y + 46 && x > CX) {  // vivir en casa / volver
+    if (sanctSel < 0 || sanctSel >= col.sanctN) return;
+    PetRecord &r = col.sanct[sanctSel];
+    if (r.flags & PR_HOME) r.flags &= ~PR_HOME;
+    else if (col.homeCount() < HOME_MATES) r.flags |= PR_HOME;
+    else { sfxPlay(SFX_DENY); villageToast("Home is full (3 is cosy)", 2000); return; }
+    col.save();
+    sfxPlay(SFX_HEART);
+    char m[48];
+    snprintf(m, sizeof(m), (r.flags & PR_HOME) ? "%s moved in!" : "%s went to the Sanctuary", recName(r));
+    villageToast(m, 2000);
+    return;
+  }
+  if (y >= SWAP_BTN_Y && y <= SWAP_BTN_Y + 46 && x >= CX - 160 && x <= CX) {
     if (sanctSel < 0 || sanctSel >= col.sanctN) return;
     if (pet.isEgg()) {
       if (!stashActiveEgg()) { sfxPlay(SFX_DENY); villageToast("Nursery full", 1800); return; }
@@ -580,6 +603,10 @@ static void sanctDetailTap(int16_t x, int16_t y) {
     bool hadPet = !pet.isEgg();
     if (hadPet) pet.toRecord(cur);
     col.takeFromSanctuary((uint8_t)sanctSel, out);
+    if (out.flags & PR_HOME) {  // cambian de sitio: el anterior se queda en casa
+      out.flags &= ~PR_HOME;
+      cur.flags |= PR_HOME;
+    }
     if (hadPet) col.addToSanctuary(cur);
     pet.fromRecord(out);
     sfxPlay(SFX_HEART);

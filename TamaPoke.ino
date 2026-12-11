@@ -276,6 +276,27 @@ void companionBoot();
 void drawDecor(bool night);
 void coinsEarn(uint8_t src, uint16_t amount);
 void nyTick(uint16_t year);
+// mascota viva (pet_life.ino)
+bool lifeTouchStart(int16_t x, int16_t y);
+void lifeTouchMove(int16_t x, int16_t y);
+bool lifeTouchEnd(int16_t x, int16_t y, uint32_t dt);
+bool lifeStrokingNow();
+bool lifeTapOnPet(int16_t x, int16_t y);
+bool lifeFloorTap(int16_t x, int16_t y);
+bool lifeDrive(uint32_t now, uint8_t &act, uint32_t &t, bool &loop);
+bool lifeBehNext(uint32_t now);
+void lifeOnCaress();
+void lifeDrawFx();
+void lifeStartBath();
+void lifeStartPlay();
+void lifeBirthdayCheck(uint32_t today, const struct tm &t);
+void startWalk();
+extern bool walkOpen;
+extern bool colDirty;
+void renderWalk();
+void walkTap(int16_t x, int16_t y);
+void drawHomeMates();
+bool homeMateTap(int16_t x, int16_t y);
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -1381,13 +1402,15 @@ void handleTouch() {
     swallowGesture = (dimStage > 0) || screenOff;  // si estaba a oscuras, solo despierta
     screenOff = false;
     wakeUI();
+    if (!swallowGesture) lifeTouchStart(x, y);  // caricia / baño / juguete
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
+    lifeTouchMove(x, y);
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
-    if (!holdFired && !swallowGesture && !galleryOpen && !villageOpen && !todayOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
+    if (!holdFired && !swallowGesture && !galleryOpen && !villageOpen && !todayOpen && !walkOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
         !battleOpen && !playMenuUntil && millis() - tStart > 3000 &&
-        abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
+        abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) && !lifeStrokingNow() &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
       confirmUntil = millis() + 10000;
       holdFired = true;
@@ -1396,6 +1419,10 @@ void handleTouch() {
     wakeUI();
     int dx = tXl - tX0, dy = tYl - tY0;
     uint32_t dt = millis() - tStart;
+    if (lifeTouchEnd(tXl, tYl, dt)) {  // acariciar / lanzar el juguete: no es un toque
+      wasPressed = pressed;
+      return;
+    }
     if (!holdFired && !swallowGesture) {
       if (abs(dx) > 80 && abs(dy) < 70 && dt < 800) onSwipe(dx > 0 ? 1 : -1);
       else if (abs(dy) > 80 && abs(dx) < 70 && dt < 800) onSwipeV(dy > 0 ? 1 : -1);
@@ -1410,7 +1437,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || galleryOpen || villageOpen || todayOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
+  if (gameOpen || galleryOpen || villageOpen || todayOpen || walkOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1427,7 +1454,7 @@ void onSwipeV(int dir) {
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || kbOpen || clockOpen || memOpen || battleOpen) return;
+  if (gameOpen || kbOpen || clockOpen || memOpen || battleOpen || walkOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar entre las 4 paginas
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
@@ -1482,6 +1509,10 @@ void onTap(int16_t x, int16_t y) {
   }
   if (todayOpen) {
     todayTap(x, y);
+    return;
+  }
+  if (walkOpen) {
+    walkTap(x, y);
     return;
   }
   if (kbOpen) {
@@ -1541,9 +1572,16 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (feedMenuUntil) {       // selector de comida (+ donut para la linea de Bumpy)
-    int n = pet.lovesDonuts() ? 5 : 4, x0 = CX - n * 33 + 1;
+    int n = (pet.lovesDonuts() ? 5 : 4) + (pet.sick ? 1 : 0), x0 = CX - n * 33 + 1;
     if (timeLeft(feedMenuUntil) && y >= 288 && y <= 352 && x >= x0 && x < x0 + n * 66) {
       int item = (x - x0) / 66;
+      if (pet.sick && item == n - 1) {  // medicina: siempre al final
+        pet.giveMedicine();
+        villageToast("Feeling better already!", 2000);
+        sfxPlay(SFX_HEART);
+        feedMenuUntil = 0;
+        return;
+      }
       if (item == 4) pet.feedDonut();
       else if (item == 3) pet.feedCandy();
       else pet.feedBerry(item);
@@ -1595,11 +1633,15 @@ void onTap(int16_t x, int16_t y) {
     }
   }
   // tocar al bicho = caricia
-  if (inPetZone(x, y)) {
+  if (homeMateTap(x, y)) return;  // mimar a uno de los de casa
+  if (inPetZone(x, y) && (!pmd.loaded || lifeTapOnPet(x, y))) {
     Serial.println("PET");
+    lifeOnCaress();
     pet.caress();
     if (!pet.sleeping) sfxPlay(SFX_HEART);
+    return;
   }
+  lifeFloorTap(x, y);  // tocar el suelo: viene hacia ti
 }
 
 // ---------- render ----------
@@ -1879,7 +1921,7 @@ void printT(const char *s) {
 // mientras su "clave" no cambie no se repintan ni se vuelcan por QSPI.
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
-  if (galleryOpen || villageOpen || todayOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
+  if (galleryOpen || villageOpen || todayOpen || walkOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -1945,6 +1987,10 @@ bool render() {
   }
   if (todayOpen) {
     renderToday();
+    return true;
+  }
+  if (walkOpen) {
+    renderWalk();
     return true;
   }
   if (memOpen) {
@@ -2024,9 +2070,11 @@ bool render() {
     snprintf(name, sizeof(name), T(S_NAME_FMT), pet.shiny ? "*" : "", base, pet.level());
     drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
     drawStreakBadge();
+    drawHomeMates();  // los que viven en casa, detras
     drawPet();
     drawBath();
     drawPoops();
+    lifeDrawFx();  // corazones, juguete, baño, "!", cumpleaños
     // panel inferior: base limpia para barras y botones sobre el paisaje
     gfx->fillRect(0, 312, LCD_WIDTH, LCD_HEIGHT - 312, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     drawBars();
@@ -2051,14 +2099,20 @@ bool render() {
     if (!timeLeft(feedMenuUntil)) {
       feedMenuUntil = 0;
     } else {
-      int n = pet.lovesDonuts() ? 5 : 4, x0 = CX - n * 33 + 1;
+      int n = (pet.lovesDonuts() ? 5 : 4) + (pet.sick ? 1 : 0), x0 = CX - n * 33 + 1;
       gfx->fillRoundRect(x0, 288, n * 66, 64, 14, UI_WHITE);
       gfx->drawRoundRect(x0, 288, n * 66, 64, 14, inkColor());
       drawMap(SPR_ICON_FOOD, 16, x0 + 9, 296, 3, false);
       drawMap(SPR_ICON_BERRY_B, 16, x0 + 75, 296, 3, false);
       drawMap(SPR_ICON_BERRY_G, 16, x0 + 141, 296, 3, false);
       drawMap(SPR_ICON_CANDY, 16, x0 + 207, 296, 3, false);
-      if (n == 5) drawMap(SPR_ICON_DONUT, 16, x0 + 273, 296, 3, false);
+      if (pet.lovesDonuts()) drawMap(SPR_ICON_DONUT, 16, x0 + 273, 296, 3, false);
+      if (pet.sick) {  // capsula de medicina
+        int mx = x0 + (n - 1) * 66 + 33, my = 320;
+        gfx->fillRoundRect(mx - 22, my - 9, 22, 18, 9, 0xF8A6);
+        gfx->fillRoundRect(mx, my - 9, 22, 18, 9, UI_WHITE);
+        gfx->drawRoundRect(mx - 22, my - 9, 44, 18, 9, UI_INK);
+      }
     }
   }
 
@@ -2489,9 +2543,10 @@ static void drawHpBar(int x, int y, int w, uint16_t hp, uint16_t maxHp, uint16_t
 // ---------- menu de juegos (boton JUGAR) ----------
 // (playMenuUntil se declara arriba, con el resto del estado de la UI)
 #define PM_X0 (CX - 154)
-#define PM_Y0 138
+#define PM_Y0 96
 #define PM_CW 148
-#define PM_CH 100
+#define PM_CH 84
+#define PM_N 6  // pelota, memoria, combate, Aventura, jugar (juguetes y trucos), paseo
 
 static void pmCell(int i, int &x, int &y) {
   x = PM_X0 + (i % 2) * (PM_CW + 12);
@@ -2499,11 +2554,11 @@ static void pmCell(int i, int &x, int &y) {
 }
 
 void drawPlayMenu() {
-  gfx->fillRoundRect(PM_X0 - 10, PM_Y0 - 10, 2 * PM_CW + 32, 2 * PM_CH + 28, 16, UI_WHITE);
-  gfx->drawRoundRect(PM_X0 - 10, PM_Y0 - 10, 2 * PM_CW + 32, 2 * PM_CH + 28, 16, UI_INK);
+  gfx->fillRoundRect(PM_X0 - 10, PM_Y0 - 10, 2 * PM_CW + 32, 3 * PM_CH + 36, 16, UI_WHITE);
+  gfx->drawRoundRect(PM_X0 - 10, PM_Y0 - 10, 2 * PM_CW + 32, 3 * PM_CH + 36, 16, UI_INK);
   bool dailyOk = pet.canDailyBattle();
   bool tired = pet.tooTiredToBattle();
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < PM_N; i++) {
     int x, y;
     pmCell(i, x, y);
     bool off = (i == 2 && !dailyOk) || (i == 3 && tired);
@@ -2511,29 +2566,40 @@ void drawPlayMenu() {
     gfx->drawRoundRect(x, y, PM_CW, PM_CH, 12, UI_INK);
     int cx = x + PM_CW / 2;
     if (i == 0) {
-      drawMap(SPR_ICON_PLAY, 16, cx - 24, y + 8, 3, false);
+      drawMap(SPR_ICON_PLAY, 16, cx - 16, y + 8, 2, false);
     } else if (i == 1) {
-      drawMap(SPR_ICON_FOOD, 16, cx - 34, y + 6, 2, false);
-      drawMap(SPR_ICON_BERRY_B, 16, cx + 2, y + 6, 2, false);
-      drawMap(SPR_ICON_BERRY_G, 16, cx - 34, y + 30, 2, false);
-      drawMap(SPR_ICON_CANDY, 16, cx + 2, y + 30, 2, false);
+      drawMap(SPR_ICON_FOOD, 16, cx - 66, y + 10, 2, false);
+      drawMap(SPR_ICON_BERRY_B, 16, cx - 32, y + 10, 2, false);
+      drawMap(SPR_ICON_BERRY_G, 16, cx + 2, y + 10, 2, false);
+      drawMap(SPR_ICON_CANDY, 16, cx + 36, y + 10, 2, false);
     } else if (i == 2) {
       gfx->setTextColor(off ? 0x8410 : UI_BAR_BAD);
-      setSize(5);
-      setCur(cx - textW("VS", 5) / 2, y + 14);
+      setSize(4);
+      setCur(cx - textW("VS", 4) / 2, y + 10);
       printT("VS");
-    } else {  // bandera de Aventura
+    } else if (i == 3) {  // bandera de Aventura
       uint16_t c = off ? 0x8410 : C565(0xe0, 0x5a, 0x9a);
-      gfx->fillRect(cx - 20, y + 8, 5, 50, UI_INK);
-      gfx->fillTriangle(cx - 15, y + 8, cx - 15, y + 34, cx + 26, y + 21, c);
+      gfx->fillRect(cx - 20, y + 6, 5, 40, UI_INK);
+      gfx->fillTriangle(cx - 15, y + 6, cx - 15, y + 30, cx + 26, y + 18, c);
+    } else if (i == 4) {  // juguetes: pelota y peluche
+      gfx->fillCircle(cx - 16, y + 26, 14, 0xF8A6);
+      gfx->fillRect(cx - 30, y + 25, 29, 3, UI_WHITE);
+      gfx->fillCircle(cx + 18, y + 28, 12, 0xC3A6);
+      gfx->fillCircle(cx + 10, y + 16, 5, 0xC3A6);
+      gfx->fillCircle(cx + 26, y + 16, 5, 0xC3A6);
+    } else {  // paseo: arbolito y camino
+      gfx->fillTriangle(cx - 30, y + 36, cx - 10, y + 36, cx - 20, y + 8, 0x3D8A);
+      gfx->fillRect(cx - 22, y + 36, 4, 8, 0x8A22);
+      gfx->fillTriangle(cx - 4, y + 44, cx + 30, y + 44, cx + 14, y + 14, 0xE6B6);
     }
-    const char *lbl = T(i == 0 ? S_PLAY_BALL : i == 1 ? S_PLAY_MEMORY : i == 2 ? S_PLAY_BATTLE : S_PLAY_ADV);
+    const char *lbl = i == 4 ? "Play" : i == 5 ? "Walk"
+                    : T(i == 0 ? S_PLAY_BALL : i == 1 ? S_PLAY_MEMORY : i == 2 ? S_PLAY_BATTLE : S_PLAY_ADV);
     if (i == 2 && !dailyOk) lbl = tired ? T(S_TOO_TIRED) : T(S_DONE_TODAY);
     if (i == 3 && tired) lbl = T(S_TOO_TIRED);
     uint8_t sz = textW(lbl, 2) > PM_CW - 8 ? 1 : 2;
     gfx->setTextColor(off ? 0x8410 : UI_INK);
     setSize(sz);
-    setCur(cx - textW(lbl, sz) / 2, y + 70 + (sz == 1 ? 4 : 0));
+    setCur(cx - textW(lbl, sz) / 2, y + PM_CH - 26 + (sz == 1 ? 4 : 0));
     printT(lbl);
   }
 }
@@ -2547,7 +2613,7 @@ bool playMenuTap(int16_t x, int16_t y) {
   bool live = timeLeft(playMenuUntil);
   playMenuUntil = 0;
   if (!live) return true;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < PM_N; i++) {
     int cx, cy;
     pmCell(i, cx, cy);
     if (x < cx || x > cx + PM_CW || y < cy || y > cy + PM_CH) continue;
@@ -2555,7 +2621,9 @@ bool playMenuTap(int16_t x, int16_t y) {
     if (i == 0) startGame();
     else if (i == 1) startMemory();
     else if (i == 2) { if (pet.canDailyBattle()) startBattle(1); }
-    else if (!pet.tooTiredToBattle()) startBattle(2);
+    else if (i == 3) { if (!pet.tooTiredToBattle()) startBattle(2); }
+    else if (i == 4) lifeStartPlay();
+    else startWalk();
     return true;
   }
   return true;
@@ -3996,6 +4064,8 @@ void drawPet() {
 // ---------- escena de bano ----------
 
 void startBath() {
+  lifeStartBath();  // baño interactivo: enjabonar, aclarar, cepillar
+  return;
   if (pet.isEgg() || pet.sleeping || pet.ceremony || bathUntil) return;
   bathUntil = millis() + 3000;
   bathPending = true;
@@ -4101,6 +4171,11 @@ void drawPmdAct(uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool 
 void behNext() {
   uint32_t now = millis();
   beh.t0 = now;
+  if (lifeBehNext(now)) {  // siesta, pedir atencion, lucir un truco
+    beh.mode = 0;
+    beh.until = now + 4000;
+    return;
+  }
   int r = random(100);
   if (r < 35 && (pmd.has(PMD_WALKL) || pmd.has(PMD_WALKR))) {
     beh.mode = 1;  // paseo
@@ -4147,12 +4222,17 @@ void drawPetPMD() {
   PetMood m = pet.mood();
   uint8_t act;
   bool loop = true;
+  uint32_t lifeT = 0;
+  bool useLifeT = false;
   if (m == MOOD_SLEEPING && pmd.has(PMD_SLEEP)) {
     act = PMD_SLEEP;
     beh.mode = 0;
   } else if (m == MOOD_EATING && pmd.has(PMD_EAT)) {
     act = PMD_EAT;
     beh.t0 = 0;
+  } else if (lifeDrive(now, act, lifeT, loop)) {  // caricias, juguete, baño, trucos...
+    useLifeT = true;
+    if (!pmd.has(act)) act = PMD_IDLE;
   } else if (m == MOOD_SAD && pmd.has(PMD_HURT)) {
     act = PMD_HURT;
   } else {
@@ -4183,7 +4263,7 @@ void drawPetPMD() {
     if (!pmd.has(act)) act = PMD_IDLE;
   }
 
-  drawPmdAct(act, (int)beh.x, PET_GROUND, now - beh.t0, loop || act == PMD_IDLE, false, 5);
+  drawPmdAct(act, (int)beh.x, PET_GROUND, useLifeT ? lifeT : now - beh.t0, loop || act == PMD_IDLE, false, 5);
 
   if (pet.showHeart()) drawMap(SPR_HEART, 32, (int)beh.x + 50, PET_GROUND - 190, 2, false);
 }

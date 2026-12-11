@@ -212,7 +212,7 @@ TEST(finch, santuario_viejo_se_migra) {
   CHECK_EQ(d.sanct[1].uid, (uint16_t)0);  // lo nuevo, por defecto
 }
 
-TEST(finch, modo_amable_sin_castigos) {
+TEST(finch, sin_perdidas_permanentes) {
   Pet p;
   freshPet(p);
   p.gentle = true;
@@ -223,9 +223,10 @@ TEST(finch, modo_amable_sin_castigos) {
     p.update(t);
     p.sleeping = false;
   }
-  CHECK(p.fullness >= 20 && p.joy >= 20 && p.energy >= 20 && p.hygiene >= 20);
-  CHECK_EQ(p.careMistakes, (uint8_t)0);
+  // como un Tamagotchi las necesidades bajan, pero nunca se escapa
+  CHECK(p.fullness < 50);
   CHECK(!p.canRunawayNow());
+  CHECK(!p.isEgg());
 }
 
 TEST(finch, vacaciones_congelan_las_necesidades) {
@@ -249,4 +250,76 @@ TEST(finch, frases_sin_culpa) {
     CHECK(strlen(encouragement(MOOD_LOW, 20, 5, s)) > 5);
     CHECK(strlen(welcomeBack(5, false, s)) > 5);
   }
+}
+
+TEST(vida, caricias_y_sitio_favorito) {
+  Pet p;
+  freshPet(p);
+  p.joy = 50;
+  p.bond = 0;
+  p.strokePet(true);
+  CHECK_EQ(p.joy, (uint8_t)53);
+  CHECK_EQ(p.bond, (uint8_t)1);
+  p.strokePet(false);
+  CHECK_EQ(p.joy, (uint8_t)54);
+  for (int i = 0; i < 100; i++) p.strokePet(true);
+  CHECK(p.bond <= 20);  // el tope diario del vinculo tambien vale para las caricias
+}
+
+TEST(vida, enfermedad_se_cura_y_no_es_mortal) {
+  Pet p;
+  freshPet(p);
+  p.sick = true;
+  CHECK_EQ(p.mood(), MOOD_SAD);
+  p.giveMedicine();
+  CHECK(!p.sick);
+  // sucia mucho tiempo: puede enfermar, pero nunca se escapa ni se pierde
+  p.hygiene = 0;
+  p.poops = 3;
+  uint32_t t = millis();
+  for (int i = 0; i < 2000 && !p.sick; i++) {
+    t += 60000;
+    mockSetMillis(t);
+    p.update(t);
+    p.sleeping = false;
+  }
+  CHECK(p.sick);
+  CHECK(!p.canRunawayNow());
+}
+
+TEST(vida, gustos_viajan_con_el_registro) {
+  Pet p;
+  freshPet(p);
+  p.favSpot = 2;
+  p.favToy = 3;
+  p.tricks = 0x05;
+  p.trickXp[1] = 4;
+  p.found = 3;
+  p.bdayYear = 2027;
+  p.sick = true;
+  PetRecord r;
+  p.toRecord(r);
+  Pet q;
+  freshPet(q);
+  q.fromRecord(r);
+  CHECK_EQ(q.favSpot, (uint8_t)2);
+  CHECK_EQ(q.favToy, (uint8_t)3);
+  CHECK_EQ(q.tricks, (uint8_t)0x05);
+  CHECK_EQ(q.trickXp[1], (uint8_t)4);
+  CHECK_EQ(q.found, (uint8_t)3);
+  CHECK_EQ(q.bdayYear, (uint16_t)2027);
+  CHECK(!q.sick);  // vuelve sana del Santuario
+}
+
+TEST(vida, en_casa_como_mucho_dos_mas) {
+  mockNvsReset();
+  Collection c;
+  c.begin();
+  for (int i = 0; i < 4; i++) {
+    PetRecord r;
+    newbornRecord(16 + i, false, 1, r);
+    if (i < 2) r.flags |= PR_HOME;
+    c.addToSanctuary(r);
+  }
+  CHECK_EQ(c.homeCount(), (uint8_t)HOME_MATES);
 }

@@ -25,9 +25,19 @@ struct PetRecord {
   uint8_t interest[6] = { 0, 0, 0, 0, 0, 0 };  // INT_* (crecen con las elecciones)
   uint8_t favFood = 0, like = 0, dislike = 0;  // indices de las listas de finch.h
   uint8_t friendLv = 0;      // hito de amistad alcanzado (0-5)
-  uint8_t reserved[16] = { 0 };  // para futuras actualizaciones sin migrar
+  // --- mascota viva (estilo Nintendogs) ---
+  uint8_t favSpot = 0;       // sitio favorito para las caricias (SPOT_*)
+  uint8_t favToy = 0;        // juguete favorito (TOY_*)
+  uint8_t tricks = 0;        // trucos aprendidos (bit por TRICK_*)
+  uint8_t trickXp[5] = { 0, 0, 0, 0, 0 };
+  uint16_t bdayYear = 0;     // ultimo cumpleaños celebrado
+  uint8_t found = 0;         // bit 0: favorito de caricias descubierto; bit 1: juguete
+  uint16_t palUid = 0;       // su mejor amigo de casa (otro individuo)
+  uint8_t palPts = 0;        // amistad con el (0-100)
+  uint8_t reserved[2] = { 0 };  // para futuras actualizaciones sin migrar
 };
-enum : uint8_t { PR_SHINY = 1, PR_FOUNDER = 2, PR_BERRY = 4, PR_NEW = 8 };
+enum : uint8_t { PR_SHINY = 1, PR_FOUNDER = 2, PR_BERRY = 4, PR_NEW = 8, PR_HOME = 16 };
+#define HOME_MATES 2   // ademas del compañero, hasta 2 viven en casa
 
 #define TRAIT_COUNT 8
 const char *traitName(uint8_t t);  // ingles (contenido nuevo solo en ingles)
@@ -95,6 +105,7 @@ public:
   bool takeFromSanctuary(uint8_t i, PetRecord &out);
   bool sanctuaryFull() const { return sanctN >= SANCT_MAX; }
   uint8_t newInSanctuary() const;
+  uint8_t homeCount() const;
 
   // Guarderia
   bool nurseryFull() const { return eggN >= NURSERY_MAX; }

@@ -43,29 +43,39 @@
 > - Test commands on the serial console: `XEGG` adds an egg, `XHATCH` makes incubating eggs ready, `XMAIL`
 >   reloads the letters.
 >
-> **Today: Finch-style companionship (tap the heart icon on the right of the main screen).** Built around
-> rewarding company, never obligation:
-> - **Gentle mode** is always on. Your Pokémon never runs away, nothing counts as a care mistake, and its needs
->   never drop below 20. **Holiday mode** (Today → More) freezes its needs entirely. Coming back after time
->   away gets a happy welcome, never guilt.
-> - **Self-care goals:** your list comes from `tools/sdcard/goals.txt` (`send_sd.py --goals ...`), up to 12,
->   with days (daily, weekdays, weekends or `mon wed fri`). She can add, rename, pause, reschedule or delete
->   goals on the TamaPoke. Once she edits them, the file no longer replaces hers. Ticking one gives adventure
->   energy, a little friendship and 2 coins.
-> - **Mood check-ins** (optional, morning and evening) with five faces. Her Pokémon answers kindly and
->   suggests breathing on low days. A private **mood calendar** sits under More, and check-ins can be turned off.
-> - **Adventures:** energy comes from goals (25 each), care, minigames, battles, check-ins and breathing.
->   Goals help but are never required. At full energy her buddy goes on a short story adventure with a choice
->   that grows its interests (Nature, Cooking, Art, Exploring, Friends, Music), and comes back with coins,
->   sometimes a discovery or an egg.
-> - **Breathe** (4-2-6 breathing with her Pokémon), **Cuddle**, and gentle encouragement that depends on her
->   mood, the time of day and how close they are.
-> - Every Pokémon has its own personality: a favourite food, a like, a dislike, interests, a friendship level
->   (Friends → Soulmates, with a little gift at each) and its own adventures. All of it stays with it in the
->   Sanctuary. The **Memories** scrapbook collects hatches, evolutions, adventures, finds and milestones.
-> - Optional **reminders** (10am, 3pm, 7pm, only if goals are left) and **quiet hours** that also mute sounds.
-> - New letter triggers: `[friendship:1-5]`, `[goals:N]` (goals completed) and `[adventures:N]`.
-> - Coins are earned from Christmas onwards, so she has savings when the Shop opens at New Year.
+> **A living pet first.** The game aims for roughly 35% Tamagotchi, 30% Nintendogs, 20% Pokémon, 10% Finch and
+> 5% Animal Crossing.
+> - **Real care, nothing permanent:** needs drop in real time and care mistakes count, like a Tamagotchi, but a
+>   Pokémon never runs away, and with the board off its needs stop at 15. Sickness can happen if it's left
+>   dirty, and it recovers with medicine (in the food menu while it's poorly) or with good care. **Holiday mode**
+>   (Today → More) pauses its needs.
+> - **Touch petting:** stroke it with your finger. Each Pokémon has a favourite spot (head scratches, cheek rubs
+>   or belly rubs) that it loves more and that you discover. If it's sleepy, it can doze off while you stroke it.
+> - **Interactive bath:** rub to lather, rub to rinse, then brush.
+> - **It lives on its own:** naps when tired, asks for attention with a "!" (tap it for a big thank-you), comes
+>   over when you tap the floor, and shows off tricks it has learned.
+> - **Play** (game menu): toys on the floor that you flick, and it chases them. It has a favourite toy. You start
+>   with a ball and a plushie; the squeaky duck and yarn ball turn up as presents on walks. **Tricks** (Sit, Wave,
+>   Hop, Spin, Lie down) unlock as friendship grows. It learns each one after 5 successful tries, then shows it off.
+> - **Walk** (game menu): walk together, stop and look around, open presents, meet friendly Pokémon and visit
+>   places. Walks give happiness, friendship and coins.
+> - **Up to three at home:** from the Sanctuary, "Live home" lets up to two more Pokémon live with your buddy.
+>   They wander in the background, come over to play, sleep at the same time and become best pals. Tap them for
+>   a cuddle. Making one of them your buddy swaps it with the current one. Every Pokémon keeps its own
+>   personality, friendship, tricks, favourites and memories.
+> - **Birthdays:** on the anniversary of its hatching there's confetti, a party hat, a gift and a memory.
+>
+> **Today (the heart icon on the right): optional Finch-style extras** that sit alongside the pet care and
+> never replace it:
+> - **Self-care goals** from `tools/sdcard/goals.txt` (`send_sd.py --goals ...`), up to 12, for daily,
+>   weekdays, weekends or particular days. She can add, rename, pause, reschedule or delete them on the device.
+>   Missing them never harms her Pokémon.
+> - **Mood check-ins** (optional, morning and evening) with kind replies and a private mood calendar.
+> - **Adventures:** energy from goals, care, play and check-ins powers short story adventures with choices that
+>   grow its interests. It comes back with coins, sometimes a discovery or an egg.
+> - **Breathe**, **Cuddle**, encouragement, a **Memories** scrapbook, friendship milestones, quiet hours and
+>   optional reminders. New letter triggers: `[friendship:1-5]`, `[goals:N]` and `[adventures:N]`.
+> - Coins are earned from Christmas, so there are savings when the Shop opens at New Year.
 >
 > **New Year update (opens by itself on 1 January 2027).** On New Year's Day the village grows. There's a New
 > Year letter (`[date:01-01]` in `letters.txt`), a gift of 250 coins, and three new places:

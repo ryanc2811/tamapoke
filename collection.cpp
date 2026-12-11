@@ -104,6 +104,13 @@ bool Collection::takeFromSanctuary(uint8_t i, PetRecord &out) {
   return true;
 }
 
+uint8_t Collection::homeCount() const {
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < sanctN; i++)
+    if (sanct[i].flags & PR_HOME) n++;
+  return n;
+}
+
 uint8_t Collection::newInSanctuary() const {
   uint8_t n = 0;
   for (uint8_t i = 0; i < sanctN; i++)
@@ -198,6 +205,8 @@ void newbornRecord(int16_t species, bool shiny, uint32_t today, PetRecord &r) {
   r.favFood = (uint8_t)random(8);
   r.like = (uint8_t)random(10);
   r.dislike = (uint8_t)random(8);
+  r.favSpot = (uint8_t)random(3);
+  r.favToy = (uint8_t)random(4);
 }
 
 bool Collection::hatchEgg(uint8_t idx, uint32_t nowEpoch, uint32_t today, PetRecord &out) {

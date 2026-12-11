@@ -44,6 +44,7 @@ void Town::begin() {
   ownedDecor = prefs.getUInt("own", 0);
   prefs.getBytes("plc", placed, sizeof(placed));
   prefs.getBytes("trt", treats, sizeof(treats));
+  toys = prefs.getUChar("toys", 0x03);
   unlocked = prefs.getBool("open", false);
   forced = prefs.getBool("forc", false);
   Expedition tmp;
@@ -59,6 +60,7 @@ void Town::save() {
   prefs.putUInt("own", ownedDecor);
   prefs.putBytes("plc", placed, sizeof(placed));
   prefs.putBytes("trt", treats, sizeof(treats));
+  prefs.putUChar("toys", toys);
   prefs.putBool("open", unlocked);
   prefs.putBool("forc", forced);
   prefs.putBytes("exp", &exp, sizeof(exp));
@@ -73,6 +75,7 @@ void Town::reset() {
   memset(placed, DECOR_NONE, sizeof(placed));
   memset(treats, 0, sizeof(treats));
   unlocked = forced = false;
+  toys = 0x03;
   exp = Expedition();
 }
 

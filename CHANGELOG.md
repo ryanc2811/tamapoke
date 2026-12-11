@@ -8,6 +8,21 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ## [Unreleased]
 
+### Added (a living pet: Tamagotchi and Nintendogs first)
+
+- Touch petting with a favourite spot for each Pokémon, dozing off while stroked, and an attention "!" to answer.
+- Interactive bath (lather, rinse, brush), recoverable sickness with medicine, and birthdays.
+- Autonomous life at home: naps, coming over when you tap the floor, and showing off tricks.
+- Play mode with flickable toys and a favourite toy; trick training (Sit, Wave, Hop, Spin, Lie down) gated by
+  friendship.
+- Walks with presents, friendly Pokémon and places; new toys turn up as presents.
+- Up to two Sanctuary Pokémon can live at home with the buddy, play together and become best pals.
+
+### Changed
+
+- Care is a real responsibility again (needs and care mistakes count), but nothing is ever lost permanently.
+- The game menu now has six options: Ball, Memory, Battle, Adventure, Play and Walk.
+
 ### Added (Today: Finch-style companionship)
 
 - Today screen with self-care goals (from `goals.txt` and editable on the device), optional mood check-ins
@@ -16,7 +31,6 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 - Per-Pokémon personality (favourite food, likes, dislikes, interests), friendship milestones and adventures,
   kept in the Sanctuary.
 - Memories scrapbook, holiday mode, quiet hours, optional reminders, and new letter triggers.
-- Gentle mode: no running away, no care mistakes, and needs never drop below 20.
 
 ### Added (Love Ball Christmas update)
 

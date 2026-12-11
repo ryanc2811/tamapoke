@@ -103,8 +103,18 @@ public:
   uint8_t interest[6] = { 0, 0, 0, 0, 0, 0 };
   uint8_t favFood = 0, like = 0, dislike = 0;
   uint8_t friendLv = 0;
-  // modo amable: sin escapadas ni descuidos y con suelo en las barras; en
-  // vacaciones las necesidades se congelan (lo activa el sketch)
+  // mascota viva: sitio favorito de caricias, juguete favorito, trucos,
+  // cumpleaños y enfermedad (siempre se cura)
+  uint8_t favSpot = 0, favToy = 0, tricks = 0;
+  uint8_t trickXp[5] = { 0, 0, 0, 0, 0 };
+  uint16_t bdayYear = 0;
+  uint8_t found = 0;
+  bool sick = false;
+  void giveMedicine();
+  void strokePet(bool favourite);      // caricia con el dedo (sin el limite de un toque)
+  // sin perdidas permanentes: nunca se escapa (las necesidades y los descuidos
+  // siguen contando, como un Tamagotchi, pero todo se recupera; apagada, las
+  // barras no bajan de 15). En vacaciones se congelan. Lo activa el sketch.
   bool gentle = false;
   bool holiday = false;
   void rollPersonality();      // gustos al nacer

@@ -203,20 +203,23 @@ void Pet::tick() {
   int dJoy = -1;
   if (fullness < 30) dJoy -= 2;
   if (hygiene < 30) dJoy -= 2;
+  if (sick) dJoy -= 1;
   joy = clamp100(joy + dJoy);
 
-  // modo amable: nada baja de 20; la compañia no castiga
-  if (gentle) {
-    if (fullness < 20) fullness = 20;
-    if (joy < 20) joy = 20;
-    if (energy < 20) energy = 20;
-    if (hygiene < 20) hygiene = 20;
+  // enfermedad: rara, por suciedad o caca acumulada; nunca es mortal. Se cura
+  // con la medicina, o sola si vuelve a estar bien cuidada un rato.
+  if (!sick && (hygiene <= 15 || poops >= 3) && random(240) == 0) {
+    sick = true;
+    pendingSave = true;
+  } else if (sick && hygiene >= 80 && fullness >= 60 && random(180) == 0) {
+    sick = false;
+    pendingSave = true;
   }
 
   // Descuido: dejar una estadistica por los suelos cuenta como error de
   // cuidado (con enfriamiento para no contar el mismo descuido cada minuto)
   if (mistakeCooldown > 0) mistakeCooldown--;
-  if (!gentle && lowestStat() <= 10 && mistakeCooldown == 0) {
+  if (lowestStat() <= 10 && mistakeCooldown == 0) {
     if (careMistakes < 255) careMistakes++;  // uint8_t: con tope, que no vuelva a 0 (como #48)
     mistakeCooldown = 60;
     if (bond > 1) bond--;  // el descuido enfria el vinculo, pero sin arrasarlo:
@@ -714,7 +717,7 @@ void Pet::eggTap() {
 PetMood Pet::mood() const {
   if (sleeping) return MOOD_SLEEPING;
   if (eating()) return MOOD_EATING;
-  if (lowestStat() < 25) return MOOD_SAD;
+  if (sick || lowestStat() < 25) return MOOD_SAD;
   return MOOD_HAPPY;
 }
 
@@ -773,6 +776,13 @@ void Pet::save() {
   prefs.putUChar("like", like);
   prefs.putUChar("dlike", dislike);
   prefs.putUChar("frlv", friendLv);
+  prefs.putUChar("fspot", favSpot);
+  prefs.putUChar("ftoy", favToy);
+  prefs.putUChar("trk", tricks);
+  prefs.putBytes("trkx", trickXp, sizeof(trickXp));
+  prefs.putUShort("bdy", bdayYear);
+  prefs.putUChar("fnd", found);
+  prefs.putBool("sick", sick);
   prefs.putUChar("rflg", recFlags);
   prefs.putUInt("born", bornDay);
 }
@@ -842,6 +852,13 @@ void Pet::load() {
   like = prefs.getUChar("like", 0);
   dislike = prefs.getUChar("dlike", 0);
   friendLv = prefs.getUChar("frlv", 0);
+  favSpot = prefs.getUChar("fspot", 0);
+  favToy = prefs.getUChar("ftoy", 0);
+  tricks = prefs.getUChar("trk", 0);
+  if (prefs.isKey("trkx")) prefs.getBytes("trkx", trickXp, sizeof(trickXp));
+  bdayYear = prefs.getUShort("bdy", 0);
+  found = prefs.getUChar("fnd", 0);
+  sick = prefs.getBool("sick", false);
   if (!uid && speciesId >= 1) rollPersonality();  // guardado anterior a la compañia
   if (prefs.isKey("trait")) {
     trait = prefs.getUChar("trait", 0);
@@ -881,6 +898,12 @@ void Pet::toRecord(PetRecord &r) const {
   r.like = like;
   r.dislike = dislike;
   r.friendLv = friendLv;
+  r.favSpot = favSpot;
+  r.favToy = favToy;
+  r.tricks = tricks;
+  memcpy(r.trickXp, trickXp, sizeof(trickXp));
+  r.bdayYear = bdayYear;
+  r.found = found;
   strncpy(r.nick, nick, sizeof(r.nick) - 1);
   r.nick[sizeof(r.nick) - 1] = 0;
 }
@@ -915,6 +938,13 @@ void Pet::fromRecord(const PetRecord &r) {
   like = r.like;
   dislike = r.dislike;
   friendLv = r.friendLv;
+  favSpot = r.favSpot;
+  favToy = r.favToy;
+  tricks = r.tricks;
+  memcpy(trickXp, r.trickXp, sizeof(trickXp));
+  bdayYear = r.bdayYear;
+  found = r.found;
+  sick = false;  // en el Santuario la cuidan: vuelve sana
   if (!uid) rollPersonality();
   memcpy(nick, r.nick, sizeof(nick));
   nick[sizeof(nick) - 1] = 0;
@@ -954,7 +984,7 @@ void Pet::applyBoost(int8_t dFull, int8_t dJoy, int8_t dEne, int8_t dHyg) {
   if (dHyg >= 100) poops = 0;
   heartUntil = millis() + HEART_MS;
   addBond(1);
-  save();
+  pendingSave = true;  // se vuelca al atenuar: jugando se llama a menudo y la flash congela
 }
 
 // gustos del individuo (las listas de nombres estan en finch.h)
@@ -967,4 +997,32 @@ void Pet::rollPersonality() {
   like = (uint8_t)random(10);
   dislike = (uint8_t)random(8);
   friendLv = 0;
+  favSpot = (uint8_t)random(3);
+  favToy = (uint8_t)random(4);
+  tricks = 0;
+  memset(trickXp, 0, sizeof(trickXp));
+  bdayYear = 0;
+  found = 0;
+  sick = false;
+}
+
+void Pet::giveMedicine() {
+  if (isEgg() || ceremony != CER_NONE) return;
+  sick = false;
+  joy = clamp100(joy + 5);
+  heartUntil = millis() + HEART_MS;
+  addBond(1);
+  registerCare();
+  save();
+}
+
+// una pasada del dedo; las del sitio favorito valen mas (el tope diario del
+// vinculo lo pone addBond)
+void Pet::strokePet(bool favourite) {
+  if (ceremony != CER_NONE || isEgg() || sleeping) return;
+  joy = clamp100(joy + (favourite ? 3 : 1));
+  heartUntil = millis() + HEART_MS;
+  if (favourite || random(3) == 0) addBond(1);
+  registerCare();
+  pendingSave = true;
 }

@@ -70,6 +70,7 @@ public:
   uint32_t ownedDecor = 0;    // bit por indice de SHOP
   uint8_t placed[DS_COUNT] = { DECOR_NONE, DECOR_NONE, DECOR_NONE, DECOR_NONE };
   uint8_t treats[SHOP_COUNT] = { 0 };  // golosinas guardadas (de expediciones)
+  uint8_t toys = 0x03;        // juguetes que tiene (bit por TOY_*): pelota y peluche de serie
   bool unlocked = false;      // Año Nuevo ya abierto (con regalo dado)
   bool forced = false;        // abierto antes de tiempo (XNY)
   Expedition exp;

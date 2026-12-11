@@ -560,15 +560,25 @@ static void renderProfile() {
   hearts5(CX, 204, pet.friendLv);
   printCenteredFit(FRIEND_NAMES[pet.friendLv], 222, 300, TD_PINK);
   char l[64];
-  int y = 254;
-  snprintf(l, sizeof(l), "%s and loves %s", traitName(pet.trait), FOODS[pet.favFood % FOOD_COUNT]);
+  int y = 248;
+  // lo que aun no ha descubierto sale como misterio
+  const char *berry = !pet.berryKnown ? "?" : pet.lovesBerry(0) ? "red berries" : pet.lovesBerry(1) ? "blue berries"
+                    : "green berries";
+  snprintf(l, sizeof(l), "%s - loves %s", traitName(pet.trait), berry);
   printCenteredFit(l, y, 360, UI_INK);
-  snprintf(l, sizeof(l), "Likes %s", LIKES[pet.like % LIKE_COUNT]);
-  printCenteredFit(l, y + 28, 360, UI_INK);
-  snprintf(l, sizeof(l), "Not keen on %s", DISLIKES[pet.dislike % DISLIKE_COUNT]);
-  printCenteredFit(l, y + 56, 360, UI_INK);
-  snprintf(l, sizeof(l), "Into %s  -  %u adventures", INTERESTS[topInterest(pet.interest)], pet.adventures);
-  printCenteredFit(l, y + 84, 360, TD_GREY);
+  static const char *const SPOT[3] = { "head scratches", "cheek rubs", "belly rubs" };
+  static const char *const TOY[4] = { "Ball", "Plushie", "Squeaky duck", "Yarn ball" };
+  snprintf(l, sizeof(l), "Adores %s  -  Fav toy: %s", (pet.found & 1) ? SPOT[pet.favSpot % 3] : "?",
+           (pet.found & 2) ? TOY[pet.favToy % 4] : "?");
+  printCenteredFit(l, y + 26, 380, UI_INK);
+  snprintf(l, sizeof(l), "Likes %s, not %s", LIKES[pet.like % LIKE_COUNT], DISLIKES[pet.dislike % DISLIKE_COUNT]);
+  printCenteredFit(l, y + 52, 380, UI_INK);
+  uint8_t tk = 0;
+  for (int i = 0; i < 5; i++) tk += (pet.tricks >> i) & 1;
+  snprintf(l, sizeof(l), "Into %s - %u tricks - %u adventures", INTERESTS[topInterest(pet.interest)], tk,
+           pet.adventures);
+  printCenteredFit(l, y + 78, 380, TD_GREY);
+  if (pet.sick) printCenteredFit("A bit poorly - medicine helps", y + 104, 360, 0x5DCD);
   tdBack(392);
 }
 
@@ -986,7 +996,12 @@ bool todayIconTap(int16_t x, int16_t y) {
 }
 
 // ---------- cada 30 s (desde el loop) ----------
+bool colDirty = false;  // cambios pequeños del Santuario pendientes de guardar
 void companionTick() {
+  if (colDirty) {
+    colDirty = false;
+    col.save();
+  }
   uint32_t today = tdToday();
   struct tm t = tdNowTm();
   pet.gentle = true;
@@ -1009,6 +1024,7 @@ void companionTick() {
   }
   lastWorldSpecies = pet.speciesId;
   lastWorldUid = pet.uid;
+  lifeBirthdayCheck(today, t);
   // hitos de amistad
   uint8_t lv = friendLevelFor(pet.bond);
   if (lv > pet.friendLv) {
