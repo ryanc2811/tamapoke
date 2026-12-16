@@ -411,7 +411,7 @@ void renderHome() {
     villageBack(392);
     return;
   }
-  printCenteredFit("Tap to put out or away", 66, 300, VL_GREY);
+  drawCenteredWrap("Tap to put out or away", 66, 300, 22, 1, VL_GREY);
   static const char *const SLOT[DS_COUNT] = { "left", "right", "wall", "floor" };
   for (int k = 0; k < SHOP_ROWS; k++) {
     int j = homePage * SHOP_ROWS + k;
@@ -496,7 +496,7 @@ void renderExplore() {
     villageBack(392);
     return;
   }
-  printCenteredFit("Send a friend on a trip", 66, 300, VL_GREY);
+  drawCenteredWrap("Send a friend on a trip", 66, 300, 22, 1, VL_GREY);
   for (int k = 0; k < PLACE_COUNT; k++) {
     const Place &p = PLACES[k];
     int y = EXP_Y0 + k * EXP_RH;
@@ -562,7 +562,7 @@ void explorePickResident(uint8_t i) {
 void renderExResult() {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(0xFFDB);
-  printCenteredFit("Home from the trip!", 40, 380, VL_PINK);
+  drawFitTitle("Home from the trip!", 38, VL_PINK);
   uint32_t now = millis();
   if (galleryPmd.loaded) {
     uint8_t act = galleryPmd.has(PMD_POSE) && now - exResultAt < 2500 ? PMD_POSE : PMD_IDLE;

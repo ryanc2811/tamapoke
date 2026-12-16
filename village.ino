@@ -201,13 +201,72 @@ void retireToSanctuary(const PetRecord &r) {
 }
 
 // ---------- utilidades de dibujo ----------
+// la pantalla es redonda: arriba cabe menos. Ancho util en la fila y
+static int roundWidthAt(int y) {
+  int r = LCD_WIDTH / 2, dy = r - y;
+  if (dy < 0) dy = -dy;
+  if (dy >= r) return 0;
+  return 2 * (int)sqrtf((float)(r * r - dy * dy)) - 28;
+}
+// titulo centrado: grande si cabe en la curva, si no mas pequeño
+void drawFitTitle(const char *t, int y, uint16_t col) {
+  uint8_t s = 3;
+  while (s > 1 && (int)textW(t, s) > roundWidthAt(y)) s--;
+  gfx->setTextColor(col);
+  setSize(s);
+  setCur(centerX(t, s), y + (3 - s) * 4);
+  printT(t);
+}
+
+static int fitW(int y, int w) {
+  int r = roundWidthAt(y);
+  return r < w ? r : w;
+}
+
+// texto centrado en hasta maxLines lineas de tamaño 2 que caben en la curva;
+// si aun asi no cabe, la ultima linea pasa a tamaño 1. Devuelve las lineas.
+int drawCenteredWrap(const char *s, int y, int maxW, int lineH, int maxLines, uint16_t col) {
+  char line[64];
+  int n = 0;
+  const char *p = s;
+  gfx->setTextColor(col);
+  while (*p && n < maxLines) {
+    while (*p == ' ') p++;
+    int w = fitW(y + n * lineH, maxW);
+    int len = 0, lastSpace = -1;
+    const char *q = p;
+    while (*q && *q != '\n' && len < 62) {
+      line[len] = *q;
+      line[len + 1] = 0;
+      if ((int)textW(line, 2) > w) break;
+      if (*q == ' ') lastSpace = len;
+      len++;
+      q++;
+    }
+    bool more = *q && *q != '\n';
+    if (more && lastSpace > 0) { len = lastSpace; q = p + lastSpace; }
+    line[len] = 0;
+    uint8_t sz = 2;
+    if (more && n == maxLines - 1) {  // ultima linea: el resto en pequeño
+      snprintf(line, sizeof(line), "%s", p);
+      sz = 1;
+      len = strlen(line);
+      q = p + len;
+    }
+    setSize(sz);
+    setCur(centerX(line, sz), y + n * lineH + (sz == 1 ? 4 : 0));
+    printT(line);
+    n++;
+    p = q;
+    if (*p == '\n') p++;
+  }
+  return n;
+}
+
 static void villageHeader(const char *title) {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
-  gfx->setTextColor(VL_PINK);
-  setSize(3);
-  setCur(centerX(title, 3), 34);
-  printT(title);
+  drawFitTitle(title, 34, VL_PINK);
 }
 
 static void villageBack(int y) {
@@ -453,7 +512,7 @@ static void renderSanctuary() {
   char head[24];
   snprintf(head, sizeof(head), "Sanctuary %u", col.sanctN);
   villageHeader(head);
-  if (explorePick >= 0) printCenteredFit("Who's going on the trip?", 66, 300, VL_PINK);
+  if (explorePick >= 0) drawCenteredWrap("Who's going on the trip?", 66, 300, 22, 1, VL_PINK);
   if (!col.sanctN) {
     printCenteredFit("Nobody lives here yet.", 170, 360, UI_INK);
     printCenteredFit("Hatch eggs in the Nursery,", 214, 360, VL_GREY);
@@ -534,12 +593,7 @@ static void renderSanctDetail() {
   snprintf(head, sizeof(head), "%s%s", (r.flags & PR_SHINY) ? "*" : "", recName(r));
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
-  gfx->setTextColor(DEX_TBL[r.species].accent);
-  setSize(3);
-  uint8_t ts = textW(head, 3) <= 300 ? 3 : 2;
-  setSize(ts);
-  setCur(centerX(head, ts), 40);
-  printT(head);
+  drawFitTitle(head, 40, DEX_TBL[r.species].accent);
   char l[48];
   uint32_t lv = 1 + (r.ageMinutes + r.xpBonus) / MINUTES_PER_LEVEL;
   if (r.nick[0]) snprintf(l, sizeof(l), "%s  Lv.%lu", dexName(r.species), (unsigned long)lv);
@@ -852,7 +906,7 @@ static void renderHatching() {
   }
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
-  printCenteredFit("Oh! It's hatching!", 70, 360, VL_PINK);
+  drawCenteredWrap("Oh! It's hatching!", 66, 360, 22, 1, VL_PINK);
   int amp = 1 + (int)(t * 10 / HATCH_ANIM_MS);
   int phase = (now / 70) % 4;
   int wob = phase == 0 ? -amp : phase == 2 ? amp : 0;
@@ -880,7 +934,7 @@ static void renderHatched() {
   }
   char l[48];
   snprintf(l, sizeof(l), "%s%s hatched!", (hatchedRec.flags & PR_SHINY) ? "*" : "", dexName(hatchedRec.species));
-  printCenteredFit(l, 60, 380, VL_PINK);
+  drawCenteredWrap(l, 54, 380, 22, 2, VL_PINK);
   if (galleryPmd.loaded) drawPmdActM(galleryPmd, galleryPmd.has(PMD_POSE) ? PMD_POSE : PMD_IDLE, CX, 290, now, true, false, 5);
   else {
     const uint8_t *t = thumbs.get(hatchedRec.species);
@@ -987,7 +1041,7 @@ static void renderLetter() {
     villageBack(400);
     return;
   }
-  printCenteredFit(*L->subject ? L->subject : "A letter", 48, 360, VL_PINK);
+  drawCenteredWrap(*L->subject ? L->subject : "A letter", 42, 360, 22, 2, VL_PINK);
   static char body[2048];
   letterFormat(L->body, petDisplayNameSafe(), body, sizeof(body));
   int total = wrapText(body, LETTER_X, 96, LETTER_W, 2, 26, 0, LETTER_LINES, UI_INK, false);

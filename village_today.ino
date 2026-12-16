@@ -52,10 +52,7 @@ static const char *buddyName() { return petDisplayNameSafe(); }
 static void tdTitle(const char *t) {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(TD_PAPER);
-  gfx->setTextColor(TD_PINK);
-  setSize(3);
-  setCur(centerX(t, 3), 28);
-  printT(t);
+  drawFitTitle(t, 30, TD_PINK);
 }
 
 static void tdBack(int y) {
@@ -175,9 +172,9 @@ void closeToday() { todayOpen = false; }
 
 // ---------- inicio ----------
 #define GOAL_ROWS 4
-#define GOAL_Y0 116
-#define GOAL_RH 46
-#define TD_BTN_Y 330
+#define GOAL_Y0 140
+#define GOAL_RH 42
+#define TD_BTN_Y 340
 
 static void renderTodayHome() {
   tdTitle("Today");
@@ -187,12 +184,12 @@ static void renderTodayHome() {
   char line[64];
   const char *enc = encouragement(comp.moodOf(today, t.tm_hour >= 15), t.tm_hour, pet.friendLv,
                                   today + (now - scrAt) / 20000);
-  printCenteredFit(enc, 62, 330, UI_INK);
+  drawCenteredWrap(enc, 58, 330, 20, 2, UI_INK);
   // energia de aventura
   if (comp.adventureReady() && !pet.isEgg()) {
-    pill(CX, 80, 230, "Adventure time!", TD_PINK, UI_WHITE);
+    pill(CX, 98, 230, "Adventure time!", TD_PINK, UI_WHITE);
   } else {
-    int bw = 220, bx = CX - bw / 2 + 20, by = 92;
+    int bw = 220, bx = CX - bw / 2 + 20, by = 108;
     gfx->setTextColor(TD_GREY);
     setSize(1);
     setCur(CX - bw / 2 - 30, by + 2);
@@ -231,8 +228,8 @@ static void renderTodayHome() {
   uint8_t pages = (n + GOAL_ROWS - 1) / GOAL_ROWS;
   for (int i = 0; i < pages && pages > 1; i++) {
     int dx = CX - (pages - 1) * 6 + i * 12;
-    if (i == goalPage) gfx->fillCircle(dx, 304, 3, UI_INK);
-    else gfx->drawCircle(dx, 304, 3, UI_INK);
+    if (i == goalPage) gfx->fillCircle(dx, 312, 3, UI_INK);
+    else gfx->drawCircle(dx, 312, 3, UI_INK);
   }
   // botones
   static const char *const L[5] = { "Mood", "Breathe", "Cuddle", "Memories", "More" };
@@ -257,18 +254,18 @@ static void renderTodayHome() {
     printT(L[b]);
   }
   snprintf(line, sizeof(line), "%lu", (unsigned long)town.coins);
-  drawCoin(CX - textW(line, 2) / 2 - 12, 384, 7);
+  drawCoin(CX - textW(line, 2) / 2 - 12, 392, 7);
   gfx->setTextColor(UI_INK);
   setSize(2);
-  setCur(CX - textW(line, 2) / 2 + 2, 377);
+  setCur(CX - textW(line, 2) / 2 + 2, 385);
   printT(line);
-  tdBack(404);
+  tdBack(410);
 }
 
 static void homeTapT(int16_t x, int16_t y) {
   uint32_t today = tdToday();
-  if (y < 52 || y > 396) { closeToday(); return; }
-  if (comp.adventureReady() && !pet.isEgg() && y >= 76 && y <= 124 && abs(x - CX) < 120) {
+  if (y < 52 || y > 402) { closeToday(); return; }
+  if (comp.adventureReady() && !pet.isEgg() && y >= 94 && y <= 140 && abs(x - CX) < 120) {
     advStory = comp.pickStory();
     todayScr = TD_ADV;
     scrAt = millis();
@@ -318,7 +315,7 @@ static int faceX(int i) { return CX - 152 + i * 76; }
 static void renderMood() {
   int8_t slot = moodSlotNow();
   tdTitle(slot == 0 ? "Good morning" : slot == 1 ? "Evening check-in" : "Check-in");
-  printCenteredFit("How are you feeling?", 66, 330, UI_INK);
+  drawCenteredWrap("How are you feeling?", 66, 330, 22, 2, UI_INK);
   drawBuddy(CX, 196, PMD_IDLE, millis(), 2);
   for (int i = 0; i < 5; i++) {
     drawFace(faceX(i), FACE_Y + 36, 28, i + 1, moodPicked == i + 1);
@@ -383,7 +380,7 @@ static void renderCal() {
   snprintf(head, sizeof(head), "%s %d", MN[m], y);
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(TD_PAPER);
-  printCenteredFit(head, 36, 300, TD_PINK);
+  drawFitTitle(head, 34, TD_PINK);
   // primer dia del mes: dia local de hoy menos los dias transcurridos
   static const uint8_t DIM[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
   auto dim = [&](int yy, int mm) {
@@ -457,7 +454,7 @@ static void renderBreathe() {
   gfx->fillCircle(CX, 236, r, 0x9F3F);
   gfx->drawCircle(CX, 236, r, 0x4E3F);
   drawBuddy(CX, 236 + 50, k > 0.6f ? PMD_POSE : PMD_IDLE, t / 2, 2);
-  printCenteredFit(say, 60, 320, UI_INK);
+  drawCenteredWrap(say, 62, 320, 22, 2, UI_INK);
   char s[16];
   snprintf(s, sizeof(s), "%lu / %d", (unsigned long)(t / BR_CYCLE + 1), BR_ROUNDS);
   printCenteredFit(s, 400, 200, TD_GREY);
@@ -488,7 +485,7 @@ static void renderCuddle() {
   }
   static const char *const SAY[] = { "I'm always happy to see you.", "This is the best.",
                                      "Can we stay like this a bit?", "You're my favourite." };
-  printCenteredFit(cuddlesToday ? SAY[(cuddlesToday / 3) % 4] : "Tap to give a cuddle", 70, 330, UI_INK);
+  drawCenteredWrap(cuddlesToday ? SAY[(cuddlesToday / 3) % 4] : "Tap to give a cuddle", 66, 330, 22, 2, UI_INK);
   tdBack(400);
 }
 
@@ -774,7 +771,7 @@ static const char TKB_KEYS[] = "abcdefghijklmnopqrstuvwxyz '";  // 28 + borrar +
 static void renderKb() {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(TD_PAPER);
-  printCenteredFit(kbNewGoal ? "New goal" : "Edit goal", 50, 300, TD_PINK);
+  drawCenteredWrap(kbNewGoal ? "New goal" : "Edit goal", 50, 300, 22, 1, TD_PINK);
   gfx->fillRoundRect(CX - 170, 84, 340, 44, 10, UI_WHITE);
   gfx->drawRoundRect(CX - 170, 84, 340, 44, 10, UI_INK);
   gfx->setTextColor(UI_INK);

@@ -256,7 +256,7 @@ void renderWalk() {
   if (walkStage == 1) {  // resumen
     gfx->fillScreen(RGB565_BLACK);
     fillBackdrop(0xFFDB);
-    printCenteredFit("Back home!", 60, 300, 0xF2D2);
+    drawFitTitle("Back home!", 50, 0xF2D2);
     drawPmdActM(pmd, PMD_POSE, CX, 220, now, true, false, 3);
     char l[48];
     snprintf(l, sizeof(l), "Walked %u steps", (unsigned)(walkDist / 6));
@@ -304,10 +304,10 @@ void renderWalk() {
   lifeDrawFx();
   // texto
   if (now < walkMsgUntil) {
-    gfx->fillRoundRect(CX - 180, 70, 360, 40, 12, UI_WHITE);
-    printCenteredFit(walkMsg, 82, 340, UI_INK);
+    gfx->fillRoundRect(CX - 170, 72, 340, 60, 12, UI_WHITE);
+    drawCenteredWrap(walkMsg, 80, 320, 22, 2, UI_INK);
   } else if (!walkEvent) {
-    printCenteredFit(walkMoving ? "tap to stop and look around" : "tap to keep walking", 82, 340, UI_WHITE);
+    drawCenteredWrap(walkMoving ? "tap to stop and look around" : "tap to keep walking", 84, 320, 22, 2, UI_WHITE);
   }
   gfx->fillRoundRect(CX - 60, 360, 120, 40, 14, 0xF2D2);
   gfx->setTextColor(UI_WHITE);
