@@ -82,6 +82,12 @@ int16_t lfX0 = 0, lfY0 = 0;    // donde empezo el gesto
 uint8_t lfGestureStrokes = 0;  // pasadas en este gesto
 uint8_t lfCaptureKind = 0;     // 1 caricia, 2 baño, 3 juguete, 4 jugar (barra)
 uint32_t lfAttnUntil = 0;      // pide atencion ("!")
+uint32_t lfNextAttnAt = 0;     // no vuelve a pedirla antes de esto
+uint32_t lfLastTouchAt = 0;    // ultimo toque de ella en la pantalla principal
+#define ATTN_MS 7000            // cuanto dura la llamada si no le haces caso
+#define ATTN_GAP_MIN 12         // minutos entre llamadas (aburrido: la mitad)
+#define ATTN_GAP_SPAN 12
+#define ATTN_QUIET_AFTER_TOUCH 180000  // si acabas de jugar con el, no la pide
 uint32_t lfCallAt = 0;         // acudir a un toque en el suelo
 int16_t lfCallX = 0;
 uint32_t lfPartyUntil = 0;     // cumpleaños: confeti
@@ -407,6 +413,7 @@ bool lifeTouchStart(int16_t x, int16_t y) {
   lfX0 = x;
   lfY0 = y;
   lfGestureStrokes = 0;
+  lfLastTouchAt = millis();
   if (!lfMainIdle()) return false;
   if (lfBathStage) {
     lfCapture = true;
@@ -643,9 +650,14 @@ bool lifeBehNext(uint32_t now) {
     lfDozeUntil = now + 15000 + random(15000);
     return true;
   }
-  // pedir atencion de vez en cuando (mas si esta aburrida)
-  if (r < (pet.joy < 55 ? 14 : 5)) {
-    lfAttnUntil = now + 9000;
+  // pedir atencion de vez en cuando: como mucho cada 12-24 min (6-12 si esta
+  // aburrida), y nunca justo despues de que ella haya estado jugando con el
+  if (!lfNextAttnAt) lfNextAttnAt = now + 5 * 60000UL;  // no nada mas encender
+  if (now >= lfNextAttnAt && now - lfLastTouchAt > ATTN_QUIET_AFTER_TOUCH && r < 30) {
+    uint32_t gapMin = ATTN_GAP_MIN + random(ATTN_GAP_SPAN);
+    if (pet.joy < 40) gapMin /= 2;
+    lfNextAttnAt = now + gapMin * 60000UL;
+    lfAttnUntil = now + ATTN_MS;
     return true;
   }
   // lucir un truco aprendido
