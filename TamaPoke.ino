@@ -291,6 +291,9 @@ void lifeStartBath();
 void lifeStartPlay();
 void lifeBirthdayCheck(uint32_t today, const struct tm &t);
 void startWalk();
+void lifeOpenTools();
+void lifeDrawToolsMenu();
+bool lifeToolsTap(int16_t x, int16_t y);
 extern bool walkOpen;
 extern bool colDirty;
 void renderWalk();
@@ -1576,6 +1579,7 @@ void onTap(int16_t x, int16_t y) {
     confirmUntil = 0;
     return;
   }
+  if (lifeToolsTap(x, y)) return;  // caja de herramientas y modo pala
   if (feedMenuUntil) {       // selector de comida (+ donut para la linea de Bumpy)
     int n = (pet.lovesDonuts() ? 5 : 4) + (pet.sick ? 1 : 0), x0 = CX - n * 33 + 1;
     if (timeLeft(feedMenuUntil) && y >= 288 && y <= 352 && x >= x0 && x < x0 + n * 66) {
@@ -1632,7 +1636,7 @@ void onTap(int16_t x, int16_t y) {
       } else if (i == 2) {
         pet.toggleLight();
       } else {
-        startBath();
+        lifeOpenTools();  // esponja / pala / cepillo / medicina
       }
       return;
     }
@@ -2099,6 +2103,7 @@ bool render() {
     printT("Zz");
   }
 
+  lifeDrawToolsMenu();  // caja de herramientas (limpiar)
   // selector de comida
   if (feedMenuUntil) {
     if (!timeLeft(feedMenuUntil)) {

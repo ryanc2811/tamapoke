@@ -324,3 +324,21 @@ TEST(vida, en_casa_como_mucho_dos_mas) {
   }
   CHECK_EQ(c.homeCount(), (uint8_t)HOME_MATES);
 }
+
+TEST(vida, pala_y_cepillo) {
+  Pet p;
+  freshPet(p);
+  p.poops = 2;
+  p.hygiene = 40;
+  p.scoopPoop();
+  CHECK_EQ(p.poops, (uint8_t)1);
+  CHECK_EQ(p.hygiene, (uint8_t)48);
+  p.scoopPoop();
+  p.scoopPoop();  // sin cacas no hace nada
+  CHECK_EQ(p.poops, (uint8_t)0);
+  CHECK_EQ(p.hygiene, (uint8_t)56);
+  p.joy = 50;
+  p.brushCoat();
+  CHECK_EQ(p.hygiene, (uint8_t)76);
+  CHECK_EQ(p.joy, (uint8_t)54);
+}

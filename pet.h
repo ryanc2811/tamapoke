@@ -111,6 +111,8 @@ public:
   uint8_t found = 0;
   bool sick = false;
   void giveMedicine();
+  void scoopPoop();                    // recoger una caca con la pala
+  void brushCoat();                    // cepillado rapido (sin baño)
   void strokePet(bool favourite);      // caricia con el dedo (rinde menos si abusas)
   uint32_t strokeWinAt = 0;            // ventana de 10 min de las caricias
   uint8_t strokeWinN = 0;

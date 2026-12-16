@@ -51,7 +51,9 @@
 >   (Today → More) pauses its needs.
 > - **Touch petting:** stroke it with your finger. Each Pokémon has a favourite spot (head scratches, cheek rubs
 >   or belly rubs) that it loves more and that you discover. If it's sleepy, it can doze off while you stroke it.
-> - **Interactive bath:** rub to lather, rub to rinse, then brush.
+> - **Cleaning toolbox** (the clean button): **sponge** for a full bath (rub to lather, rub to rinse, then
+>   brush), **scoop** to tap each poo away (each one makes hygiene drop faster), **brush** for a quick groom
+>   that's a little cleaner and happier, and **medicine** while it's poorly.
 > - **It lives on its own:** naps when tired, asks for attention with a "!" (tap it for a big thank-you), comes
 >   over when you tap the floor, and shows off tricks it has learned.
 > - **Play** (game menu): toys on the floor that you flick, and it chases them. It has a favourite toy. You start

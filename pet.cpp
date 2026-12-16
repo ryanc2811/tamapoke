@@ -1033,3 +1033,23 @@ void Pet::strokePet(bool favourite) {
   registerCare();
   pendingSave = true;
 }
+
+// la pala: una caca menos (la higiene deja de caer tan deprisa)
+void Pet::scoopPoop() {
+  if (ceremony != CER_NONE || !poops) return;
+  poops--;
+  hygiene = clamp100(hygiene + 8);
+  registerCare();
+  pendingSave = true;
+}
+
+// cepillo: algo mas limpio y contento, sin el baño completo
+void Pet::brushCoat() {
+  if (ceremony != CER_NONE || isEgg()) return;
+  hygiene = clamp100(hygiene + 20);
+  joy = clamp100(joy + 4);
+  heartUntil = millis() + HEART_MS;
+  addBond(1);
+  registerCare();
+  pendingSave = true;
+}

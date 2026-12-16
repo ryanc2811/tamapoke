@@ -319,6 +319,7 @@ uint8_t lfSoapN = 0;
 uint8_t lfBathStage = 0;      // 0 nada, 1 enjabonar, 2 aclarar, 3 cepillar, 4 listo
 uint16_t lfBathWork = 0;      // progreso de la fase
 uint32_t lfBathDoneAt = 0;
+bool lfBrushOnly = false;      // el cepillo usa solo la fase 3 del baño
 #define SOAP_GOAL 26
 #define BRUSH_GOAL 40          // pixeles cepillados / 10
 
@@ -327,6 +328,7 @@ bool lifeBathing() { return lfBathStage != 0; }
 void lifeStartBath() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony || lfBathStage) return;
   lfBathStage = 1;
+  lfBrushOnly = false;
   lfSoapN = 0;
   lfBathWork = 0;
   lfPlay = false;
@@ -357,7 +359,8 @@ static void bathRub(int16_t x, int16_t y, int16_t px, int16_t py) {
     if (lfBathWork >= BRUSH_GOAL) {
       lfBathStage = 4;
       lfBathDoneAt = millis();
-      pet.clean();
+      if (lfBrushOnly) pet.brushCoat();
+      else pet.clean();
       coinsEarn(CO_CARE, 2);
       companionEnergy(EN_CARE, 3);
       pet.gainBond(1);
@@ -369,6 +372,7 @@ static void bathRub(int16_t x, int16_t y, int16_t px, int16_t py) {
 
 static void drawBathFx(uint32_t now) {
   static const char *const TXT[5] = { "", "Rub to lather up!", "Rub to rinse!", "Brush the fur!", "Squeaky clean!" };
+  const char *done = lfBrushOnly ? "So fluffy!" : TXT[4];
   if (lfBathStage == 4 && now - lfBathDoneAt > 1800) {
     lfBathStage = 0;
     beh.until = now;
@@ -392,8 +396,9 @@ static void drawBathFx(uint32_t now) {
   gfx->fillRoundRect(CX - 130, 70, 260, 34, 12, UI_WHITE);
   gfx->setTextColor(lfBathStage == 4 ? 0x5DCD : LF_PINK);
   setSize(2);
-  setCur(centerX(TXT[lfBathStage], 2), 80);
-  printT(TXT[lfBathStage]);
+  const char *tx = lfBathStage == 4 ? done : TXT[lfBathStage];
+  setCur(centerX(tx, 2), 80);
+  printT(tx);
 }
 
 // ---------- tactil: lo llama handleTouch ----------
@@ -837,4 +842,142 @@ void lifeBirthdayCheck(uint32_t today, const struct tm &t) {
   pet.gainBond(3);
   lfPartyUntil = millis() + 60000;
   sfxPlay(SFX_MEDAL);
+}
+
+// ---------- caja de herramientas (boton de limpiar) ----------
+// Esponja = baño completo, pala = recoger cacas, cepillo = cepillado rapido,
+// medicina si esta pachucho. Se pueden añadir mas herramientas aqui.
+enum : uint8_t { TOOL_SPONGE = 0, TOOL_SCOOP, TOOL_BRUSH, TOOL_MEDICINE };
+uint32_t lfToolsUntil = 0;
+bool lfScoop = false;          // modo pala: toca cada caca
+uint32_t lfScoopLast = 0;
+#define TOOLS_Y 288
+
+static uint8_t toolList(uint8_t *out) {
+  uint8_t n = 0;
+  out[n++] = TOOL_SPONGE;
+  out[n++] = TOOL_SCOOP;
+  out[n++] = TOOL_BRUSH;
+  if (pet.sick) out[n++] = TOOL_MEDICINE;
+  return n;
+}
+
+void lifeOpenTools() {
+  if (pet.isEgg() || pet.ceremony) return;
+  lfToolsUntil = millis() + 6000;
+}
+
+static void drawToolIcon(uint8_t t, int cx, int cy, bool off) {
+  uint16_t ink = off ? 0xC618 : UI_INK;
+  switch (t) {
+    case TOOL_SPONGE:
+      gfx->fillRoundRect(cx - 20, cy - 12, 40, 24, 6, off ? 0xC618 : 0xFEA0);
+      gfx->drawRoundRect(cx - 20, cy - 12, 40, 24, 6, ink);
+      for (int k = 0; k < 4; k++) gfx->fillCircle(cx - 12 + k * 8, cy - 2 + (k % 2) * 5, 2, off ? 0xA514 : 0xCC00);
+      gfx->fillCircle(cx + 14, cy - 16, 5, UI_WHITE);
+      gfx->drawCircle(cx + 14, cy - 16, 5, 0x7E3D);
+      break;
+    case TOOL_SCOOP:
+      gfx->fillRect(cx - 2, cy - 22, 5, 26, off ? 0xC618 : 0x8A22);
+      gfx->fillRoundRect(cx - 14, cy + 2, 28, 16, 4, off ? 0xC618 : 0x4C98);
+      gfx->drawRoundRect(cx - 14, cy + 2, 28, 16, 4, ink);
+      break;
+    case TOOL_BRUSH:
+      gfx->fillRoundRect(cx - 18, cy - 14, 36, 14, 5, off ? 0xC618 : 0xF2D2);
+      gfx->drawRoundRect(cx - 18, cy - 14, 36, 14, 5, ink);
+      for (int k = 0; k < 7; k++) gfx->drawLine(cx - 15 + k * 5, cy, cx - 15 + k * 5, cy + 10, ink);
+      break;
+    default: {
+      gfx->fillRoundRect(cx - 20, cy - 8, 20, 16, 8, 0xF8A6);
+      gfx->fillRoundRect(cx, cy - 8, 20, 16, 8, UI_WHITE);
+      gfx->drawRoundRect(cx - 20, cy - 8, 40, 16, 8, UI_INK);
+    }
+  }
+}
+
+void lifeDrawToolsMenu() {
+  uint32_t now = millis();
+  if (lfScoop) {  // ayuda del modo pala
+    gfx->fillRoundRect(CX - 140, 70, 280, 34, 12, UI_WHITE);
+    gfx->setTextColor(0x4C98);
+    setSize(2);
+    const char *t = pet.poops ? "Tap each poo to scoop it" : "All clean!";
+    setCur(centerX(t, 2), 80);
+    printT(t);
+    if (now - lfScoopLast > 15000 || (!pet.poops && now - lfScoopLast > 1500)) lfScoop = false;
+    return;
+  }
+  if (!lfToolsUntil) return;
+  if (!timeLeft(lfToolsUntil)) { lfToolsUntil = 0; return; }
+  uint8_t list[4];
+  uint8_t n = toolList(list);
+  int x0 = CX - n * 33 + 1;
+  gfx->fillRoundRect(x0, TOOLS_Y, n * 66, 64, 14, UI_WHITE);
+  gfx->drawRoundRect(x0, TOOLS_Y, n * 66, 64, 14, inkColor());
+  for (uint8_t i = 0; i < n; i++) {
+    bool off = (list[i] == TOOL_SCOOP && !pet.poops) || pet.sleeping;
+    drawToolIcon(list[i], x0 + i * 66 + 33, TOOLS_Y + 30, off);
+    if (list[i] == TOOL_SCOOP && pet.poops) {
+      char b[4];
+      snprintf(b, sizeof(b), "%u", pet.poops);
+      gfx->fillCircle(x0 + i * 66 + 56, TOOLS_Y + 10, 10, UI_BAR_BAD);
+      gfx->setTextColor(UI_WHITE);
+      setSize(1);
+      setCur(x0 + i * 66 + 53, TOOLS_Y + 6);
+      printT(b);
+    }
+  }
+}
+
+// devuelve true si el toque era para las herramientas
+bool lifeToolsTap(int16_t x, int16_t y) {
+  if (lfScoop) {
+    lfScoopLast = millis();
+    if (y < 64) { lfScoop = false; return true; }
+    for (int i = pet.poops - 1; i >= 0; i--) {
+      int px = 36 + i * 46, py = 244;
+      if (x >= px - 6 && x <= px + 60 && y >= py - 6 && y <= py + 66) {
+        pet.scoopPoop();
+        lifeFx(px + 30, py + 10, 1);
+        sfxPlay(SFX_TAP);
+        if (!pet.poops) {
+          pet.applyBoost(0, 3, 0, 0);
+          lifeReact(PMD_POSE, 1000, false);
+          sfxPlay(SFX_HEART);
+        }
+        return true;
+      }
+    }
+    return y > 200 && y < 312;  // fallar al lado de una caca no hace nada mas
+  }
+  if (!lfToolsUntil) return false;
+  uint8_t list[4];
+  uint8_t n = toolList(list);
+  int x0 = CX - n * 33 + 1;
+  if (!timeLeft(lfToolsUntil) || y < TOOLS_Y || y > TOOLS_Y + 64 || x < x0 || x >= x0 + n * 66) {
+    lfToolsUntil = 0;  // tocar fuera cierra la caja
+    return false;
+  }
+  uint8_t t = list[(x - x0) / 66];
+  lfToolsUntil = 0;
+  if (pet.sleeping && t != TOOL_MEDICINE) { sfxPlay(SFX_DENY); return true; }
+  sfxPlay(SFX_TAP);
+  switch (t) {
+    case TOOL_SPONGE: lifeStartBath(); break;
+    case TOOL_SCOOP:
+      if (!pet.poops) { villageToast("Nothing to scoop!", 1400); break; }
+      lfScoop = true;
+      lfScoopLast = millis();
+      break;
+    case TOOL_BRUSH:
+      lifeStartBath();
+      if (lfBathStage) { lfBathStage = 3; lfBrushOnly = true; lfBathWork = 0; }
+      break;
+    default:
+      pet.giveMedicine();
+      villageToast("Feeling better already!", 2000);
+      sfxPlay(SFX_HEART);
+      break;
+  }
+  return true;
 }
