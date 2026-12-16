@@ -987,11 +987,13 @@ bool lifeToolsTap(int16_t x, int16_t y) {
 // La comida basica tambien llega gratis (cesta diaria, paseos, aventuras,
 // combate diario) y nunca se pasa hambre sin salida (rescueFood).
 bool marketOpen = false;
+uint8_t marketTab = 0;  // 0 comida, 1 semillas
 #define MK_Y0 96
-#define MK_RH 50
+#define MK_RH 46
 
 void openMarket() {
   marketOpen = true;
+  marketTab = 0;
   sfxPlay(SFX_TAP);
 }
 
@@ -1005,7 +1007,8 @@ static const char *const *foodIcon(uint8_t k) {
   }
 }
 
-static uint8_t marketKinds() { return pet.lovesDonuts() ? FOOD_KINDS : FOOD_KINDS - 1; }
+static uint8_t marketKinds() { return marketTab ? SEED_KINDS : pet.lovesDonuts() ? FOOD_KINDS : FOOD_KINDS - 1; }
+static const char *const MK_SEED[SEED_KINDS] = { "Red seeds", "Blue seeds", "Green seeds" };
 
 void renderMarket() {
   gfx->fillScreen(RGB565_BLACK);
@@ -1024,20 +1027,26 @@ void renderMarket() {
   printT(s);
   for (uint8_t k = 0; k < marketKinds(); k++) {
     int y = MK_Y0 + k * MK_RH;
-    bool can = town.coins >= FOOD_PRICE[k] && town.food[k] < FOOD_MAX;
+    uint8_t price = marketTab ? SEED_PRICE[k] : FOOD_PRICE[k], have = marketTab ? town.seeds[k] : town.food[k];
+    bool can = town.coins >= price && have < FOOD_MAX;
     gfx->fillRoundRect(CX - 170, y, 340, MK_RH - 6, 12, UI_WHITE);
     gfx->drawRoundRect(CX - 170, y, 340, MK_RH - 6, 12, can ? LF_PINK : UI_TRACK);
-    drawMap(foodIcon(k), 16, CX - 160, y + 6, 2, false);
+    if (marketTab) {  // sobre de semillas
+      gfx->fillRect(CX - 156, y + 6, 26, 32, 0xEED2);
+      gfx->drawRect(CX - 156, y + 6, 26, 32, UI_INK);
+      static const uint16_t SC[3] = { 0xF8A6, 0x4C9F, 0x5DCD };
+      gfx->fillCircle(CX - 143, y + 22, 7, SC[k]);
+    } else drawMap(foodIcon(k), 16, CX - 160, y + 6, 2, false);
     gfx->setTextColor(UI_INK);
     setSize(2);
     setCur(CX - 120, y + 8);
-    printT(FOOD_NAMES[k]);
-    snprintf(s, sizeof(s), "have %u", town.food[k]);
+    printT(marketTab ? MK_SEED[k] : FOOD_NAMES[k]);
+    snprintf(s, sizeof(s), marketTab ? "have %u - grow in the Garden" : "have %u", have);
     gfx->setTextColor(LF_GREY);
     setSize(1);
     setCur(CX - 120, y + 28);
     printT(s);
-    snprintf(s, sizeof(s), "%u", FOOD_PRICE[k]);
+    snprintf(s, sizeof(s), "%u", price);
     gfx->setTextColor(can ? UI_INK : UI_BAR_BAD);
     setSize(2);
     int pw = textW(s, 2);
@@ -1047,9 +1056,15 @@ void renderMarket() {
   }
   gfx->setTextColor(LF_GREY);
   setSize(1);
-  const char *h = "Tap to buy one.  A free basket arrives every day.";
+  const char *h = marketTab ? "Plant them in the Village Garden" : "Tap to buy one.  A free basket arrives every day.";
   setCur(centerX(h, 1), MK_Y0 + marketKinds() * MK_RH + 4);
   printT(h);
+  const char *tb = marketTab ? "< Food" : "Seeds >";
+  gfx->fillRoundRect(CX - 60, 346, 120, 32, 12, LF_PINK);
+  gfx->setTextColor(UI_WHITE);
+  setSize(2);
+  setCur(centerX(tb, 2), 355);
+  printT(tb);
   gfx->setTextColor(LF_GREY);
   setSize(2);
   setCur(centerX("< back", 2), 392);
@@ -1059,14 +1074,15 @@ void renderMarket() {
 
 void marketTap(int16_t x, int16_t y) {
   if (y < 56 || y > 380) { marketOpen = false; return; }
+  if (y >= 342 && abs(x - CX) < 70) { marketTab ^= 1; sfxPlay(SFX_TAP); return; }
   if (y < MK_Y0) return;
   int k = (y - MK_Y0) / MK_RH;
   if (k < 0 || k >= marketKinds()) return;
-  if (town.buyFood((uint8_t)k)) {
+  if (marketTab ? town.buySeed((uint8_t)k) : town.buyFood((uint8_t)k)) {
     sfxPlay(SFX_TAP);
     lifeFx(CX + 120, MK_Y0 + k * MK_RH, 1);
   } else {
     sfxPlay(SFX_DENY);
-    villageToast(town.food[k] >= FOOD_MAX ? "Your pantry is full" : "Not enough coins", 1500);
+    villageToast((marketTab ? town.seeds[k] : town.food[k]) >= FOOD_MAX ? "Your pantry is full" : "Not enough coins", 1500);
   }
 }

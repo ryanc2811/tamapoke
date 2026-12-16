@@ -182,6 +182,8 @@ void startWalk() {
   walkStage = 0;
   walkMsgUntil = 0;
   matesUnload();
+  if (gWeather == W_RAIN) walkSay("It's raining - puddles to splash in!", 3000);
+  else if (gWeather == W_SNOW) walkSay("Snow! Time for snow angels!", 3000);
 }
 
 static void walkSay(const char *s, uint32_t ms) {
@@ -194,6 +196,8 @@ static void walkFinish() {
   wildPmd.unload();
   uint32_t today = tdToday();
   pet.applyBoost(-12, 15, -12, -10);  // vuelve contento, con hambre y con barro
+  if (gWeather == W_RAIN) pet.applyBoost(0, 5, 0, -10);       // charcos: mas barro y mas risas
+  else if (gWeather == W_SNOW) pet.applyBoost(0, 8, -5, 0);   // la nieve cansa pero encanta
   pet.gainBond(2);
   companionEnergy(EN_GAME, 10);
   if (walkCoins) town.earn(CO_EXPLORE, walkCoins, today);
@@ -300,7 +304,17 @@ void renderWalk() {
     at = now - lfActAt;
   }
   if (!pmd.has(act)) act = PMD_IDLE;
+  if (gWeather == W_RAIN || gWeather == W_SNOW) {
+    for (int k = 0; k < 30; k++) {
+      int x = (int)((k * 61 + now / (gWeather == W_RAIN ? 9 : 40)) % LCD_WIDTH);
+      int y = 40 + (int)((k * 89 + now / (gWeather == W_RAIN ? 2 : 30)) % 260);
+      if (gWeather == W_RAIN) gfx->drawLine(x, y, x - 3, y + 11, 0x9E7F);
+      else gfx->fillCircle(x, y, 2, UI_WHITE);
+    }
+  }
+  pmdHeadX = -1;
   drawPmdActM(pmd, act, CX - 60, PET_GROUND + 6, at, true, false, 3);
+  drawWornHat();
   lifeDrawFx();
   // texto
   if (now < walkMsgUntil) {
@@ -337,7 +351,14 @@ void walkTap(int16_t x, int16_t y) {
         char m[64];
         snprintf(m, sizeof(m), "A new toy: a %s!", TOYN[t]);
         walkSay(m, 3500);
-      } else if (r < 55) {
+      } else if (r < 66 && r >= 52) {
+        uint8_t k = random(SEED_KINDS);
+        if (town.seeds[k] < 99) town.seeds[k]++;
+        town.save();
+        char m[48];
+        snprintf(m, sizeof(m), "A packet of %s berry seeds!", k == 0 ? "red" : k == 1 ? "blue" : "green");
+        walkSay(m, 2500);
+      } else if (r < 52) {
         uint8_t k = random(3), n = 2 + random(2);
         town.addFood(k, n);
         char m[48];

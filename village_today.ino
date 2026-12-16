@@ -1023,6 +1023,7 @@ void companionTick() {
   lastWorldSpecies = pet.speciesId;
   lastWorldUid = pet.uid;
   lifeBirthdayCheck(today, t);
+  extrasTick(today, t);  // tiempo, escaparate del dia y huerto
   // comida gratis: la cesta del dia (desde las 7) y el rescate si no queda nada
   if (t.tm_hour >= 7 && town.dailyBasket(today)) villageToast("A basket of berries arrived!", 2600);
   if (town.rescueFood(villageEpoch(), pet.fullness)) villageToast("Nurse El left some berries", 2600);

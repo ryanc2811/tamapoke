@@ -95,6 +95,8 @@
 >   Curious ones find more treats.
 > - **The Meadow** (from the Sanctuary): up to four residents wander about together; tap one for a happy wave.
 > - Test commands: `XNY` opens the New Year now, `XCOIN` adds 500 coins and `XEXP` brings a trip home.
+>   `XGROW` ripens the Garden, `XWX 0-3` forces sun/clouds/rain/snow, `XSHOP` restocks the Shop and
+>   `XCONTEST` allows another contest today.
 
 
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://socquique.github.io/TamaPoke/web/)
@@ -155,6 +157,26 @@ While **awake**, per minute:
 - ~**15 %/min** chance to poop (only if FOOD > 40). Poops tank hygiene fast.
 - **Care slip-up** = letting any stat hit **≤ 10** (30-min cooldown so it counts once).
   Each slip-up **delays evolution by 1 level** and cools the bond.
+
+### Shop, Garden, weather and contests
+
+- **Shop (from New Year):** treats and the Lucky Egg are always there, plus **6 collectibles that change
+  every morning** (only things you don't own yet); the first one is **25 % off**. Collectibles are
+  furniture (Armchair, Pet Bed, Toy Chest, Fireplace, Fish Tank and the older decor), **backdrops** that
+  replace the landscape (Cosy Room, Starry Night, Candy Land, Snow Globe, Sunset Beach), **outfits**
+  (Santa Hat, Party Hat, Pink Bow, Flower Crown, Gold Crown, Bobble Hat) and toys (Squeaky Duck, Yarn Ball).
+  Set things out or put them on from **Home**.
+- **Outfits** are drawn in code and pinned to the top of the head in every animation frame, so they work
+  on any Pokémon (on unusual shapes they can sit a little high or off-centre).
+- **Weather** changes every 6 hours and follows the season (snow only in winter): clouds, rain or snow
+  on the landscape, rainy walks are muddier and funnier, snowy walks more tiring and more fun.
+- **Garden (from Christmas):** 3 plots. Plant a seed, water it (each watering lasts 3 h; rain and snow
+  water it for you) and after 6 h of watered growth (faster in the sun) pick 4-6 berries, sometimes a
+  golden harvest (+20 coins) or a spare seed. Plants never die. Seeds: start with 3 red, 1 blue, 1 green;
+  more from the Market (10/15 coins) and walk presents.
+- **Contest Hall (from Christmas):** one contest a day (Cuteness, Cleverness, Speed, Strength, and Style
+  once the Shop is open) against 3 rivals. Your score is your care and training (up to 70) plus a
+  3-tap timing show (up to 30). Prizes 50/25/12/5 coins, and a ribbon for first place.
 
 ### Food, coins and the Market
 Food is no longer infinite: every feed uses one item from the **pantry** (count badges on the feed menu).

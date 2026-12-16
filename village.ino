@@ -9,7 +9,7 @@
 #define VL_GREY 0x8410
 
 enum : uint8_t { VS_HUB = 0, VS_SANCT, VS_SDETAIL, VS_NURSERY, VS_HATCHED, VS_POST, VS_LETTER, VS_HATCHING,
-               VS_SHOP, VS_HOME, VS_EXPLORE, VS_EXRESULT, VS_MEADOW };
+               VS_SHOP, VS_HOME, VS_EXPLORE, VS_EXRESULT, VS_MEADOW, VS_GARDEN, VS_CONTEST };
 uint8_t villageScr = VS_HUB;
 uint8_t sanctPage = 0;
 int8_t sanctSel = -1;
@@ -422,88 +422,10 @@ static void villageUp() {  // un nivel atras
 }
 
 // ---------- hub ----------
-#define HUB_W 150
-#define HUB_H 118
-#define HUB_X(i) (CX - HUB_W - 8 + ((i) % 2) * (HUB_W + 16))
-#define HUB_Y(i) (96 + ((i) / 2) * (HUB_H + 14))
 
-static void renderHub() {
-  if (town.open()) { renderHubNY(); return; }
-  villageHeader("Love Village");
-  static const char *const LBL[4] = { "Pokedex", "Sanctuary", "Nursery", "Post Office" };
-  uint32_t e = villageEpoch();
-  for (int i = 0; i < 4; i++) {
-    int x = HUB_X(i), y = HUB_Y(i), cx = x + HUB_W / 2;
-    gfx->fillRoundRect(x, y, HUB_W, HUB_H, 16, UI_WHITE);
-    gfx->drawRoundRect(x, y, HUB_W, HUB_H, 16, VL_PINK);
-    gfx->drawRoundRect(x + 1, y + 1, HUB_W - 2, HUB_H - 2, 15, VL_PINK);
-    char sub[24] = "";
-    if (i == 0) {  // pokeball
-      gfx->fillCircle(cx, y + 40, 24, VL_PINK);
-      gfx->fillRect(cx - 25, y + 41, 51, 25, UI_WHITE);
-      gfx->fillCircle(cx, y + 40, 24, UI_WHITE);
-      gfx->fillCircle(cx, y + 40, 24, VL_PINK);
-      gfx->fillRect(cx - 25, y + 41, 51, 25, UI_WHITE);
-      gfx->drawCircle(cx, y + 40, 24, UI_INK);
-      gfx->drawLine(cx - 24, y + 40, cx + 24, y + 40, UI_INK);
-      gfx->fillCircle(cx, y + 40, 6, UI_WHITE);
-      gfx->drawCircle(cx, y + 40, 6, UI_INK);
-      snprintf(sub, sizeof(sub), "%u/%u", pet.registeredCount(), (unsigned)DEX_COUNT);
-    } else if (i == 1) {  // casita con corazon
-      gfx->fillTriangle(cx - 30, y + 38, cx + 30, y + 38, cx, y + 12, VL_PINK);
-      gfx->fillRect(cx - 22, y + 38, 44, 28, UI_BG_DAY);
-      gfx->drawRect(cx - 22, y + 38, 44, 28, UI_INK);
-      drawHeart(cx, y + 48, 8, VL_PINK);
-      snprintf(sub, sizeof(sub), "%u friends", col.sanctN);
-      badge(x + HUB_W - 12, y + 12, col.newInSanctuary());
-    } else if (i == 2) {
-      drawNurseryEgg(cx - 16, y + 42, 20, UI_BG_DAY, false);
-      drawNurseryEgg(cx + 18, y + 46, 16, 0x9F3B, false);
-      snprintf(sub, sizeof(sub), "%u eggs", col.eggN);
-      badge(x + HUB_W - 12, y + 12, col.readyCount(e));
-    } else {
-      drawEnvelope(cx - 28, y + 20, 56, 38, UI_INK);
-      drawHeart(cx, y + 40, 6, VL_PINK);
-      unsigned u = col.unreadCount();
-      if (u) snprintf(sub, sizeof(sub), "%u new", u);
-      else snprintf(sub, sizeof(sub), "%u letters", col.mailN);
-      badge(x + HUB_W - 12, y + 12, u);
-    }
-    gfx->setTextColor(UI_INK);
-    setSize(2);
-    setCur(cx - textW(LBL[i], 2) / 2, y + 74);
-    printT(LBL[i]);
-    gfx->setTextColor(VL_GREY);
-    setSize(1);
-    setCur(cx - textW(sub, 1) / 2, y + 98);
-    printT(sub);
-  }
-  villageBack(392);
-}
+static void renderHub() { renderHubNY(); }  // rejilla de casas (6 antes de Año Nuevo, 9 despues)
 
-static void hubTap(int16_t x, int16_t y) {
-  if (town.open()) { hubTapNY(x, y); return; }
-  for (int i = 0; i < 4; i++) {
-    if (x < HUB_X(i) || x > HUB_X(i) + HUB_W || y < HUB_Y(i) || y > HUB_Y(i) + HUB_H) continue;
-    sfxPlay(SFX_TAP);
-    if (i == 0) {  // la Pokedex de siempre, encima del pueblo
-      galleryOpen = true;
-      galleryPage = 0;
-      galleryDetail = 0;
-      galleryDirty = true;
-    } else if (i == 1) {
-      villageScr = VS_SANCT;
-      sanctPage = 0;
-    } else if (i == 2) {
-      openVillage(VS_NURSERY);
-    } else {
-      villageScr = VS_POST;
-      postPage = 0;
-    }
-    return;
-  }
-  if (y > 370) closeVillage();
-}
+static void hubTap(int16_t x, int16_t y) { hubTapNY(x, y); }
 
 // ---------- Santuario ----------
 static uint8_t sanctPages() { return col.sanctN ? (col.sanctN + SANCT_PER_PAGE - 1) / SANCT_PER_PAGE : 1; }
@@ -1094,6 +1016,8 @@ void renderVillage() {
     case VS_MEADOW: renderMeadow(); break;
     case VS_POST: renderPost(); break;
     case VS_LETTER: renderLetter(); break;
+    case VS_GARDEN: renderGarden(); break;
+    case VS_CONTEST: renderContest(); break;
   }
   flushUI();
 }
@@ -1113,6 +1037,8 @@ void villageTap(int16_t x, int16_t y) {
     case VS_MEADOW: meadowTap(x, y); break;
     case VS_POST: postTap(x, y); break;
     case VS_LETTER: letterTap(x, y); break;
+    case VS_GARDEN: gardenTap(x, y); break;
+    case VS_CONTEST: contestTap(x, y); break;
   }
 }
 
@@ -1123,7 +1049,7 @@ void villageSwipe(int dir) {
   if (villageScr == VS_SHOP) {
     int np = shopPage - dir;
     if (np < 0) { villageUp(); return; }
-    if (np < (SHOP_COUNT + 3) / 4) { shopPage = np; shopSel = -1; }
+    if (np < shopPages()) { shopPage = np; shopSel = -1; }
     return;
   }
   if (villageScr == VS_HOME) {

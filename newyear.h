@@ -29,8 +29,8 @@ extern const uint8_t FOOD_PRICE[FOOD_KINDS];
 #define RESCUE_SECS (4UL * 3600)
 
 // ---- catalogo de la tienda ----
-enum : uint8_t { IT_TREAT = 0, IT_DECOR, IT_EGG };
-enum : uint8_t { DS_LEFT = 0, DS_RIGHT, DS_WALL, DS_FLOOR, DS_COUNT };  // huecos de decoracion
+enum : uint8_t { IT_TREAT = 0, IT_DECOR, IT_EGG, IT_PAPER, IT_ACC, IT_TOY };
+enum : uint8_t { DS_LEFT = 0, DS_RIGHT, DS_WALL, DS_FLOOR, DS_PAPER, DS_COUNT };  // huecos de decoracion
 struct ShopItem {
   const char *name;
   const char *blurb;
@@ -40,9 +40,38 @@ struct ShopItem {
   int8_t full, joy, ene, hyg;  // golosinas
   uint8_t xpMin;               // golosinas: minutos de XP extra
 };
-#define SHOP_COUNT 16
+#define SHOP_COUNT 34
+#define SHOP_FIRST_COLLECT 6   // desde aqui: coleccionables (rotan en el escaparate del dia)
+#define STOCK_N 6              // articulos del dia
+#define DEAL_PCT 75            // el primero del dia, rebajado
 extern const ShopItem SHOP[SHOP_COUNT];
 #define DECOR_NONE 0xFF
+
+// ---- tiempo (cambia cada 6 h, segun la estacion) ----
+enum : uint8_t { W_SUN = 0, W_CLOUD, W_RAIN, W_SNOW, W_COUNT };
+extern const char *const WEATHER_NAMES[W_COUNT];
+uint8_t weatherAt(uint32_t day, uint8_t month, uint8_t hour);
+
+// ---- huerto ----
+#define PLOTS 3
+#define SEED_KINDS 3           // semillas de baya roja, azul y verde
+extern const uint8_t SEED_PRICE[SEED_KINDS];
+#define GROW_SECS (6UL * 3600)   // 6 h regadas hasta dar fruto
+#define WATER_SECS (3UL * 3600)  // un riego dura 3 h (la lluvia riega sola)
+#define PLOT_EMPTY 0xFF
+struct Plot {
+  uint8_t kind = PLOT_EMPTY;
+  uint8_t pad[3] = { 0, 0, 0 };
+  uint32_t grow = 0;       // segundos de crecimiento acumulados
+  uint32_t waterUntil = 0; // epoch hasta el que esta regada
+  uint32_t last = 0;       // ultima actualizacion (epoch)
+};
+
+// ---- concursos (uno al dia, la categoria rota) ----
+enum : uint8_t { CT_CUTE = 0, CT_CLEVER, CT_SPEED, CT_STRENGTH, CT_STYLE, CT_COUNT };
+extern const char *const CONTEST_NAMES[CT_COUNT];
+#define CONTEST_RIVALS 3
+extern const uint8_t CONTEST_PRIZE[4];
 
 // ---- expediciones ----
 #define PLACE_COUNT 5
@@ -76,7 +105,17 @@ public:
   uint8_t careToday = 0;
   uint32_t loginDay = 0;
   uint32_t ownedDecor = 0;    // bit por indice de SHOP
-  uint8_t placed[DS_COUNT] = { DECOR_NONE, DECOR_NONE, DECOR_NONE, DECOR_NONE };
+  uint8_t placed[DS_COUNT] = { DECOR_NONE, DECOR_NONE, DECOR_NONE, DECOR_NONE, DECOR_NONE };
+  uint8_t wear = DECOR_NONE;  // accesorio puesto (indice de SHOP)
+  uint32_t stockDay = 0;      // escaparate del dia
+  uint8_t stock[STOCK_N] = { DECOR_NONE, DECOR_NONE, DECOR_NONE, DECOR_NONE, DECOR_NONE, DECOR_NONE };
+  uint8_t stockN = 0;
+  // huerto
+  Plot plots[PLOTS];
+  uint8_t seeds[SEED_KINDS] = { 3, 1, 1 };
+  // concursos
+  uint32_t contestDay = 0;
+  uint8_t ribbons[CT_COUNT] = { 0 };
   uint8_t treats[SHOP_COUNT] = { 0 };  // golosinas guardadas (de expediciones)
   uint8_t toys = 0x03;        // juguetes que tiene (bit por TOY_*): pelota y peluche de serie
   // despensa (desde Navidad): baya roja, azul, verde, chuche, donut
@@ -99,7 +138,11 @@ public:
   bool spend(uint16_t amount);
 
   // tienda
-  bool owns(uint8_t item) const { return item < 32 && (ownedDecor >> item) & 1; }
+  bool owns(uint8_t item) const;
+  void refreshStock(uint32_t today);       // nuevo escaparate si cambio el dia
+  uint16_t priceOf(uint8_t item) const;    // con la rebaja del dia
+  bool inStock(uint8_t item) const;
+  void toggleWear(uint8_t item);
   // 0 ok, 1 sin dinero, 2 ya lo tiene, 3 Guarderia llena, 4 no se puede ahora
   uint8_t buy(uint8_t item, Pet &pet, Collection &col);
   bool useTreat(uint8_t item, Pet &pet);   // golosina guardada
@@ -113,6 +156,20 @@ public:
   bool dailyBasket(uint32_t today);              // true si llego la cesta de hoy
   bool rescueFood(uint32_t nowEpoch, uint8_t fullness);  // nunca pasa hambre sin salida
   bool pantryEmpty() const;
+
+  // huerto
+  uint8_t plotStage(uint8_t i) const;      // 0 vacio, 1 semilla, 2 brote, 3 flor, 4 listo
+  bool plant(uint8_t i, uint8_t seed, uint32_t nowEpoch);
+  bool water(uint8_t i, uint32_t nowEpoch);
+  bool watered(uint8_t i, uint32_t nowEpoch) const { return i < PLOTS && plots[i].waterUntil > nowEpoch; }
+  bool gardenUpdate(uint32_t nowEpoch, uint8_t weather);  // true si algo cambio de fase
+  uint8_t harvest(uint8_t i, bool &golden);  // bayas recogidas (0 si no estaba listo)
+  bool buySeed(uint8_t k);
+
+  // concursos
+  bool contestDone(uint32_t today) const { return contestDay == today; }
+  // 0..4: puesto (0 = primero); da premio y lazo
+  uint8_t finishContest(uint32_t today, uint8_t cat, uint16_t score, const uint16_t rivals[CONTEST_RIVALS]);
 
   // expediciones
   bool exploring() const { return exp.startEpoch != 0; }
@@ -128,3 +185,8 @@ private:
 
 // historia de la expedicion (plantillas segun lugar y personalidad)
 void exploreStory(const PetRecord &who, uint8_t place, const ExploreResult &r, char out[3][72]);
+
+// concursos: puntos de la mascota (sin la actuacion) y de los rivales del dia
+uint8_t contestCategory(uint32_t today, bool withStyle = true);  // Estilo solo con la Tienda abierta
+uint16_t contestBase(const Pet &p, const Town &t, uint8_t cat);  // 0..70
+void contestRivals(uint32_t today, uint16_t out[CONTEST_RIVALS], int16_t species[CONTEST_RIVALS]);

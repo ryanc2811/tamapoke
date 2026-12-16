@@ -176,6 +176,7 @@ static void decorAt(uint8_t item, int x, uint32_t now, bool night) {
     case 9: decorLamp(x, g, night); break;
     case 14: decorBookshelf(x, g); break;
     case 15: decorGifts(x, g); break;
+    default: decorFurniture(item, x, g, now, night); break;
   }
 }
 
@@ -206,6 +207,23 @@ static void itemIcon(uint8_t item, int cx, int cy) {
     drawNurseryEgg(cx, cy, 15, 0xFE60, false);
     return;
   }
+  if (it.kind == IT_ACC) {
+    drawHat(item, cx, cy + 10, 30);
+    return;
+  }
+  if (it.kind == IT_TOY) {
+    drawToy(it.slot, cx, cy, 12);
+    return;
+  }
+  if (it.kind == IT_PAPER) {
+    static const uint16_t PC[5][2] = { { 0xFED6, 0xB3A4 }, { 0x0844, 0x2129 }, { 0xFDB8, 0xFE7D },
+                                       { 0xA67F, UI_WHITE }, { 0xC20B, 0xEED2 } };
+    uint8_t k = (item - 21) % 5;
+    gfx->fillRoundRect(cx - 16, cy - 14, 32, 28, 5, PC[k][0]);
+    gfx->fillRect(cx - 16, cy + 4, 32, 10, PC[k][1]);
+    gfx->drawRoundRect(cx - 16, cy - 14, 32, 28, 5, UI_INK);
+    return;
+  }
   switch (it.slot) {
     case DS_LEFT: gfx->fillTriangle(cx - 12, cy + 12, cx + 12, cy + 12, cx, cy - 14, item == 6 ? 0x2C08 : 0x4E2C); break;
     case DS_RIGHT: gfx->fillRoundRect(cx - 10, cy - 14, 20, 28, 5, item == 7 ? UI_WHITE : 0x8A22);
@@ -216,30 +234,41 @@ static void itemIcon(uint8_t item, int cx, int cy) {
   }
 }
 
-// ---------- hub de 7 casas ----------
+// ---------- hub de casas (6 antes de Año Nuevo, 9 despues) ----------
 #define NYT_W 104
 #define NYT_H 92
-static void nyTileCenter(int i, int &cx, int &cy) {
-  if (i < 2) { cx = CX - 58 + i * 116; cy = 132; }
-  else if (i < 5) { cx = CX - 112 + (i - 2) * 112; cy = 234; }
-  else { cx = CX - 58 + (i - 5) * 116; cy = 336; }
+enum : uint8_t { HT_DEX = 0, HT_SANCT, HT_NURSERY, HT_POST, HT_SHOP, HT_HOME, HT_EXPLORE, HT_GARDEN, HT_CONTEST };
+static const uint8_t HUB_PRE[6] = { HT_DEX, HT_SANCT, HT_NURSERY, HT_POST, HT_GARDEN, HT_CONTEST };
+static const uint8_t HUB_ALL[9] = { HT_DEX, HT_SANCT, HT_NURSERY, HT_POST, HT_SHOP, HT_HOME, HT_EXPLORE, HT_GARDEN, HT_CONTEST };
+
+static uint8_t hubTiles(const uint8_t *&list) {
+  if (town.open()) { list = HUB_ALL; return 9; }
+  list = HUB_PRE;
+  return 6;
+}
+
+static void nyTileCenter(int i, int n, int &cx, int &cy) {
+  cx = CX - 112 + (i % 3) * 112;
+  cy = n > 6 ? 132 + (i / 3) * 102 : 168 + (i / 3) * 112;
 }
 
 void renderHubNY() {
   villageHeader("Love Village");
   drawCoins(58);
-  static const char *const LBL[7] = { "Pokedex", "Sanctuary", "Nursery", "Post", "Shop", "Home", "Explore" };
+  static const char *const LBL[9] = { "Pokedex", "Sanctuary", "Nursery", "Post", "Shop", "Home", "Explore", "Garden", "Contest" };
   uint32_t e = villageEpoch();
-  for (int i = 0; i < 7; i++) {
+  const uint8_t *list;
+  uint8_t n = hubTiles(list);
+  for (int i = 0; i < n; i++) {
     int cx, cy;
-    nyTileCenter(i, cx, cy);
+    nyTileCenter(i, n, cx, cy);
     int x = cx - NYT_W / 2, y = cy - NYT_H / 2;
     gfx->fillRoundRect(x, y, NYT_W, NYT_H, 14, UI_WHITE);
     gfx->drawRoundRect(x, y, NYT_W, NYT_H, 14, VL_PINK);
     int iy = cy - 12;
     unsigned b = 0;
-    switch (i) {
-      case 0:
+    switch (list[i]) {
+      case HT_DEX:
         gfx->fillCircle(cx, iy, 17, VL_PINK);
         gfx->fillRect(cx - 18, iy + 1, 37, 18, UI_WHITE);
         gfx->drawCircle(cx, iy, 17, UI_INK);
@@ -247,35 +276,35 @@ void renderHubNY() {
         gfx->fillCircle(cx, iy, 4, UI_WHITE);
         gfx->drawCircle(cx, iy, 4, UI_INK);
         break;
-      case 1:
+      case HT_SANCT:
         gfx->fillTriangle(cx - 22, iy, cx + 22, iy, cx, iy - 18, VL_PINK);
         gfx->drawRect(cx - 16, iy, 32, 18, UI_INK);
         drawHeart(cx, iy + 6, 5, VL_PINK);
         b = col.newInSanctuary();
         break;
-      case 2:
+      case HT_NURSERY:
         drawNurseryEgg(cx - 10, iy, 14, UI_BG_DAY, false);
         drawNurseryEgg(cx + 12, iy + 3, 11, 0x9F3B, false);
         b = col.readyCount(e);
         break;
-      case 3:
+      case HT_POST:
         drawEnvelope(cx - 20, iy - 13, 40, 26, UI_INK);
         b = col.unreadCount();
         break;
-      case 4:  // tienda: toldo
+      case HT_SHOP:  // toldo
         for (int k = 0; k < 4; k++) gfx->fillRect(cx - 24 + k * 12, iy - 16, 12, 10, k % 2 ? UI_WHITE : VL_PINK);
         gfx->drawRect(cx - 24, iy - 16, 48, 10, UI_INK);
         gfx->fillRect(cx - 20, iy - 6, 40, 20, 0xFF9B);
         gfx->drawRect(cx - 20, iy - 6, 40, 20, UI_INK);
         drawCoin(cx, iy + 4, 6);
         break;
-      case 5:  // casa
+      case HT_HOME:
         gfx->fillTriangle(cx - 22, iy - 2, cx + 22, iy - 2, cx, iy - 20, 0xC3A6);
         gfx->fillRect(cx - 16, iy - 2, 32, 20, 0xFF9B);
         gfx->drawRect(cx - 16, iy - 2, 32, 20, UI_INK);
         gfx->fillRect(cx - 4, iy + 6, 8, 12, 0x8A22);
         break;
-      default:  // mapa con bandera
+      case HT_EXPLORE:  // mapa con bandera
         gfx->fillRect(cx - 20, iy - 14, 40, 28, 0xFF9B);
         gfx->drawRect(cx - 20, iy - 14, 40, 28, UI_INK);
         gfx->drawLine(cx - 12, iy + 6, cx + 2, iy - 2, UI_BAR_BAD);
@@ -284,82 +313,127 @@ void renderHubNY() {
         gfx->fillTriangle(cx + 10, iy - 12, cx + 10, iy - 4, cx + 20, iy - 8, VL_PINK);
         b = town.exploreDone(e) ? 1 : 0;
         break;
+      case HT_GARDEN:  // maceta con brote y baya
+        gfx->fillTriangle(cx - 14, iy + 2, cx + 14, iy + 2, cx + 10, iy + 18, 0xC3A6);
+        gfx->fillTriangle(cx - 14, iy + 2, cx - 10, iy + 18, cx + 10, iy + 18, 0xC3A6);
+        gfx->drawLine(cx, iy + 2, cx, iy - 12, 0x3D8A);
+        gfx->fillEllipse(cx - 8, iy - 8, 8, 4, 0x4E2C);
+        gfx->fillEllipse(cx + 8, iy - 14, 8, 4, 0x4E2C);
+        gfx->fillCircle(cx + 2, iy - 18, 5, 0xF8A6);
+        b = gardenReadyCount();
+        break;
+      default:  // concurso: lazo
+        gfx->fillTriangle(cx - 6, iy + 2, cx - 12, iy + 20, cx - 1, iy + 15, VL_PINK);
+        gfx->fillTriangle(cx + 6, iy + 2, cx + 12, iy + 20, cx + 1, iy + 15, VL_PINK);
+        gfx->fillCircle(cx, iy - 4, 11, VL_PINK);
+        gfx->fillCircle(cx, iy - 4, 6, UI_WHITE);
+        b = town.contestDone(nyToday()) || pet.isEgg() ? 0 : 1;
+        break;
     }
     gfx->setTextColor(UI_INK);
     setSize(2);
-    setCur(cx - textW(LBL[i], 2) / 2, cy + 18);
-    printT(LBL[i]);
+    setCur(cx - textW(LBL[list[i]], 2) / 2, cy + 18);
+    printT(LBL[list[i]]);
     badge(x + NYT_W - 10, y + 10, b);
   }
   villageBack(400);
 }
 
 void hubTapNY(int16_t x, int16_t y) {
-  for (int i = 0; i < 7; i++) {
+  const uint8_t *list;
+  uint8_t n = hubTiles(list);
+  for (int i = 0; i < n; i++) {
     int cx, cy;
-    nyTileCenter(i, cx, cy);
+    nyTileCenter(i, n, cx, cy);
     if (abs(x - cx) > NYT_W / 2 || abs(y - cy) > NYT_H / 2) continue;
     sfxPlay(SFX_TAP);
-    switch (i) {
-      case 0: galleryOpen = true; galleryPage = 0; galleryDetail = 0; galleryDirty = true; break;
-      case 1: villageScr = VS_SANCT; sanctPage = 0; explorePick = -1; break;
-      case 2: openVillage(VS_NURSERY); break;
-      case 3: villageScr = VS_POST; postPage = 0; break;
-      case 4: villageScr = VS_SHOP; shopPage = 0; shopSel = -1; break;
-      case 5: villageScr = VS_HOME; homePage = 0; break;
-      default: villageScr = VS_EXPLORE; explorePick = -1; break;
+    switch (list[i]) {
+      case HT_DEX: galleryOpen = true; galleryPage = 0; galleryDetail = 0; galleryDirty = true; break;
+      case HT_SANCT: villageScr = VS_SANCT; sanctPage = 0; explorePick = -1; break;
+      case HT_NURSERY: openVillage(VS_NURSERY); break;
+      case HT_POST: villageScr = VS_POST; postPage = 0; break;
+      case HT_SHOP: villageScr = VS_SHOP; shopPage = 0; shopSel = -1; town.refreshStock(nyToday()); break;
+      case HT_HOME: villageScr = VS_HOME; homePage = 0; break;
+      case HT_EXPLORE: villageScr = VS_EXPLORE; explorePick = -1; break;
+      case HT_GARDEN: villageScr = VS_GARDEN; gardenSeed = -1; break;
+      default: villageScr = VS_CONTEST; openContest(); break;
     }
     return;
   }
   if (y > 382) closeVillage();
 }
 
-// ---------- tienda ----------
+// ---------- tienda: escaparate del dia + golosinas ----------
 #define SHOP_ROWS 4
 #define SHOP_Y0 92
 #define SHOP_RH 66
-#define SHOP_PAGES ((SHOP_COUNT + SHOP_ROWS - 1) / SHOP_ROWS)
+
+// primero lo del dia (rota cada mañana), luego golosinas y el huevo
+static uint8_t shopList(uint8_t *out) {
+  uint8_t n = 0;
+  for (uint8_t k = 0; k < town.stockN; k++) out[n++] = town.stock[k];
+  for (uint8_t i = 0; i < SHOP_FIRST_COLLECT; i++) out[n++] = i;
+  return n;
+}
+
+uint8_t shopPages() {
+  uint8_t l[SHOP_COUNT];
+  uint8_t n = shopList(l);
+  return (n + SHOP_ROWS - 1) / SHOP_ROWS;
+}
 
 void renderShop() {
   villageHeader("Shop");
   drawCoins(64);
+  uint8_t list[SHOP_COUNT];
+  uint8_t n = shopList(list), pages = (n + SHOP_ROWS - 1) / SHOP_ROWS;
   for (int k = 0; k < SHOP_ROWS; k++) {
-    int i = shopPage * SHOP_ROWS + k;
-    if (i >= SHOP_COUNT) break;
+    int j = shopPage * SHOP_ROWS + k;
+    if (j >= n) break;
+    uint8_t i = list[j];
     const ShopItem &it = SHOP[i];
     int y = SHOP_Y0 + k * SHOP_RH;
-    bool owned = it.kind == IT_DECOR && town.owns(i);
-    bool sel = shopSel == i;
+    bool collect = i >= SHOP_FIRST_COLLECT;
+    bool owned = collect && town.owns(i);
+    bool deal = collect && town.stockN && town.stock[0] == i && !owned;
+    bool sel = shopSel == (int8_t)i;
+    uint16_t price = town.priceOf(i);
     gfx->fillRoundRect(CX - 176, y, 352, SHOP_RH - 8, 12, sel ? 0xFF9B : UI_WHITE);
-    gfx->drawRoundRect(CX - 176, y, 352, SHOP_RH - 8, 12, sel ? VL_PINK : UI_TRACK);
+    gfx->drawRoundRect(CX - 176, y, 352, SHOP_RH - 8, 12, sel || deal ? VL_PINK : UI_TRACK);
     itemIcon(i, CX - 148, y + 29);
     gfx->setTextColor(UI_INK);
     setSize(2);
     setCur(CX - 124, y + 10);
     printT(it.name);
-    gfx->setTextColor(VL_GREY);
+    gfx->setTextColor(deal ? VL_PINK : VL_GREY);
     setSize(1);
     setCur(CX - 124, y + 34);
-    if (sel) printT(it.kind == IT_DECOR ? "Tap again to buy" : "Tap again to buy & give");
+    if (sel) printT(it.kind == IT_TREAT ? "Tap again to buy & give" : "Tap again to buy");
     else if (it.kind == IT_TREAT && town.treats[i]) {
       char s[32];
       snprintf(s, sizeof(s), "%u in your bag - tap to use", town.treats[i]);
       printT(s);
-    } else printT(it.blurb);
+    } else if (deal) printT("Today's deal!");
+    else printT(it.blurb);
     char p[12];
     if (owned) snprintf(p, sizeof(p), "Owned");
-    else snprintf(p, sizeof(p), "%u", it.price);
-    gfx->setTextColor(owned ? VL_GREEN : (town.coins >= it.price ? UI_INK : UI_BAR_BAD));
+    else snprintf(p, sizeof(p), "%u", price);
+    gfx->setTextColor(owned ? VL_GREEN : (town.coins >= price ? (deal ? VL_PINK : UI_INK) : UI_BAR_BAD));
     setSize(2);
     int pw = textW(p, 2);
     setCur(CX + 160 - pw, y + 20);
     printT(p);
     if (!owned) drawCoin(CX + 148 - pw, y + 27, 6);
   }
-  for (int i = 0; i < SHOP_PAGES; i++) {
-    int dx = CX - (SHOP_PAGES - 1) * 6 + i * 12;
-    if (i == shopPage) gfx->fillCircle(dx, 368, 4, UI_INK);
-    else gfx->drawCircle(dx, 368, 3, UI_INK);
+  const char *h = shopPage * SHOP_ROWS < town.stockN ? "New stock every morning" : "Treats - always in stock";
+  gfx->setTextColor(VL_GREY);
+  setSize(1);
+  setCur(centerX(h, 1), 352);
+  printT(h);
+  for (int i = 0; i < pages; i++) {
+    int dx = CX - (pages - 1) * 6 + i * 12;
+    if (i == shopPage) gfx->fillCircle(dx, 370, 4, UI_INK);
+    else gfx->drawCircle(dx, 370, 3, UI_INK);
   }
   villageBack(392);
 }
@@ -367,36 +441,44 @@ void renderShop() {
 void shopTap(int16_t x, int16_t y) {
   if (y < 60 || y > 376) { villageUp(); return; }
   if (y < SHOP_Y0) return;
+  uint8_t list[SHOP_COUNT];
+  uint8_t n = shopList(list);
   int k = (y - SHOP_Y0) / SHOP_RH;
-  int i = shopPage * SHOP_ROWS + k;
-  if (k >= SHOP_ROWS || i >= SHOP_COUNT) return;
+  int j = shopPage * SHOP_ROWS + k;
+  if (k >= SHOP_ROWS || j >= n) return;
+  uint8_t i = list[j];
   const ShopItem &it = SHOP[i];
   if (it.kind == IT_TREAT && town.treats[i]) {  // del bolso: gratis
     if (town.useTreat(i, pet)) { sfxPlay(SFX_HEART); villageToast("Yum! Thank you!", 1600); }
     else sfxPlay(SFX_DENY);
     return;
   }
-  if (it.kind == IT_DECOR && town.owns(i)) {
+  if (i >= SHOP_FIRST_COLLECT && town.owns(i)) {
     sfxPlay(SFX_TAP);
-    villageToast("Place it from Home", 1600);
+    villageToast(it.kind == IT_TOY ? "Find it in Play" : "Set it up from Home", 1600);
     return;
   }
-  if (shopSel != i) { shopSel = (int8_t)i; sfxPlay(SFX_TAP); return; }
+  if (shopSel != (int8_t)i) { shopSel = (int8_t)i; sfxPlay(SFX_TAP); return; }
   shopSel = -1;
   uint8_t r = town.buy(i, pet, col);
   static const char *const MSG[] = { "", "Not enough coins", "Already yours", "Nursery is full", "Not right now" };
   if (r) { sfxPlay(SFX_DENY); villageToast(MSG[r < 5 ? r : 4], 1800); return; }
   sfxPlay(SFX_MEDAL);
-  if (it.kind == IT_DECOR) villageToast("It's in your room!", 2000);
-  else if (it.kind == IT_EGG) villageToast("Egg sent to the Nursery", 2000);
-  else villageToast("Yum! Thank you!", 1600);
+  switch (it.kind) {
+    case IT_DECOR: villageToast("It's in your room!", 2000); break;
+    case IT_PAPER: villageToast("New backdrop is up!", 2000); break;
+    case IT_ACC: villageToast("Ooh, it looks great on them!", 2000); break;
+    case IT_TOY: villageToast("New toy! Try it in Play", 2000); break;
+    case IT_EGG: villageToast("Egg sent to the Nursery", 2000); break;
+    default: villageToast("Yum! Thank you!", 1600); break;
+  }
 }
 
 // ---------- casa: poner y quitar adornos ----------
 static uint8_t ownedDecorList(uint8_t *out) {
   uint8_t n = 0;
   for (uint8_t i = 0; i < SHOP_COUNT; i++)
-    if (SHOP[i].kind == IT_DECOR && town.owns(i)) out[n++] = i;
+    if ((SHOP[i].kind == IT_DECOR || SHOP[i].kind == IT_PAPER || SHOP[i].kind == IT_ACC) && town.owns(i)) out[n++] = i;
   return n;
 }
 
@@ -406,18 +488,19 @@ void renderHome() {
   uint8_t n = ownedDecorList(list);
   if (!n) {
     printCenteredFit("Your room is a bit bare.", 180, 360, UI_INK);
-    printCenteredFit("Buy decorations in the Shop", 214, 380, VL_GREY);
+    printCenteredFit("Buy decor and outfits in the Shop", 214, 380, VL_GREY);
     printCenteredFit("and they'll show up here.", 244, 380, VL_GREY);
     villageBack(392);
     return;
   }
   drawCenteredWrap("Tap to put out or away", 66, 300, 22, 1, VL_GREY);
-  static const char *const SLOT[DS_COUNT] = { "left", "right", "wall", "floor" };
+  static const char *const SLOT[DS_COUNT] = { "left spot", "right spot", "wall", "floor", "backdrop" };
   for (int k = 0; k < SHOP_ROWS; k++) {
     int j = homePage * SHOP_ROWS + k;
     if (j >= n) break;
     uint8_t i = list[j];
-    bool on = town.placed[SHOP[i].slot] == i;
+    bool acc = SHOP[i].kind == IT_ACC;
+    bool on = acc ? town.wear == i : town.placed[SHOP[i].slot] == i;
     int y = SHOP_Y0 + k * SHOP_RH;
     gfx->fillRoundRect(CX - 176, y, 352, SHOP_RH - 8, 12, on ? 0xFF9B : UI_WHITE);
     gfx->drawRoundRect(CX - 176, y, 352, SHOP_RH - 8, 12, on ? VL_PINK : UI_TRACK);
@@ -430,11 +513,11 @@ void renderHome() {
     setSize(1);
     setCur(CX - 124, y + 34);
     char s[24];
-    snprintf(s, sizeof(s), "%s spot", SLOT[SHOP[i].slot]);
+    snprintf(s, sizeof(s), "%s", acc ? "outfit" : SLOT[SHOP[i].slot]);
     printT(s);
     gfx->setTextColor(on ? VL_PINK : VL_GREY);
     setSize(2);
-    const char *st = on ? "Out" : "Away";
+    const char *st = acc ? (on ? "Worn" : "Off") : on ? "Out" : "Away";
     setCur(CX + 160 - textW(st, 2), y + 20);
     printT(st);
   }
@@ -455,7 +538,8 @@ void homeTap(int16_t x, int16_t y) {
   int k = (y - SHOP_Y0) / SHOP_RH;
   int j = homePage * SHOP_ROWS + k;
   if (k >= SHOP_ROWS || j >= n) return;
-  town.place(list[j]);
+  if (SHOP[list[j]].kind == IT_ACC) town.toggleWear(list[j]);
+  else town.place(list[j]);
   sfxPlay(SFX_TAP);
 }
 

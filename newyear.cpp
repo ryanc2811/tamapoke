@@ -23,7 +23,34 @@ const ShopItem SHOP[SHOP_COUNT] = {
   { "Snow Rug",      "Fluffy and white",      90,  IT_DECOR, DS_FLOOR, 0, 0, 0, 0, 0 },
   { "Bookshelf",     "Full of picture books", 140, IT_DECOR, DS_RIGHT, 0, 0, 0, 0, 0 },
   { "Gift Pile",     "Presents for everyone", 110, IT_DECOR, DS_LEFT,  0, 0, 0, 0, 0 },
+  // muebles
+  { "Armchair",      "Big and squishy",      130,  IT_DECOR, DS_RIGHT, 0, 0, 0, 0, 0 },
+  { "Pet Bed",       "Round and cosy",       100,  IT_DECOR, DS_LEFT,  0, 0, 0, 0, 0 },
+  { "Toy Chest",     "Full of surprises",     90,  IT_DECOR, DS_LEFT,  0, 0, 0, 0, 0 },
+  { "Fireplace",     "Crackling and warm",   180,  IT_DECOR, DS_RIGHT, 0, 0, 0, 0, 0 },
+  { "Fish Tank",     "Bubbles all day",      160,  IT_DECOR, DS_LEFT,  0, 0, 0, 0, 0 },
+  // fondos (sustituyen el paisaje)
+  { "Cosy Room",     "A room of your own",   150,  IT_PAPER, DS_PAPER, 0, 0, 0, 0, 0 },
+  { "Starry Night",  "Stars all day long",   170,  IT_PAPER, DS_PAPER, 0, 0, 0, 0, 0 },
+  { "Candy Land",    "Sweet pink hills",     170,  IT_PAPER, DS_PAPER, 0, 0, 0, 0, 0 },
+  { "Snow Globe",    "Always snowing",       160,  IT_PAPER, DS_PAPER, 0, 0, 0, 0, 0 },
+  { "Sunset Beach",  "Waves and palm trees", 160,  IT_PAPER, DS_PAPER, 0, 0, 0, 0, 0 },
+  // accesorios (se los pone el compañero)
+  { "Santa Hat",     "Ho ho ho!",             90,  IT_ACC,   0,        0, 0, 0, 0, 0 },
+  { "Party Hat",     "Every day's a party",   70,  IT_ACC,   0,        0, 0, 0, 0, 0 },
+  { "Pink Bow",      "Cute as a button",      60,  IT_ACC,   0,        0, 0, 0, 0, 0 },
+  { "Flower Crown",  "Fresh from the garden", 80,  IT_ACC,   0,        0, 0, 0, 0, 0 },
+  { "Gold Crown",    "Royalty",              250,  IT_ACC,   0,        0, 0, 0, 0, 0 },
+  { "Bobble Hat",    "Warm ears",             70,  IT_ACC,   0,        0, 0, 0, 0, 0 },
+  // juguetes (modo jugar)
+  { "Squeaky Duck",  "A new toy to play with", 60, IT_TOY,   2,        0, 0, 0, 0, 0 },
+  { "Yarn Ball",     "A new toy to play with", 60, IT_TOY,   3,        0, 0, 0, 0, 0 },
 };
+
+const char *const WEATHER_NAMES[W_COUNT] = { "Sunny", "Cloudy", "Rainy", "Snowy" };
+const uint8_t SEED_PRICE[SEED_KINDS] = { 10, 15, 15 };
+const char *const CONTEST_NAMES[CT_COUNT] = { "Cuteness", "Cleverness", "Speed", "Strength", "Style" };
+const uint8_t CONTEST_PRIZE[4] = { 50, 25, 12, 5 };
 
 const char *const FOOD_NAMES[FOOD_KINDS] = { "Red berry", "Blue berry", "Green berry", "Candy", "Donut" };
 const uint8_t FOOD_PRICE[FOOD_KINDS] = { 5, 8, 8, 12, 20 };
@@ -45,7 +72,15 @@ void Town::begin() {
   careToday = prefs.getUChar("ctod", 0);
   loginDay = prefs.getUInt("lday", 0);
   ownedDecor = prefs.getUInt("own", 0);
-  prefs.getBytes("plc", placed, sizeof(placed));
+  prefs.getBytes("plc", placed, sizeof(placed));  // 4 huecos antes de los fondos: el 5o queda vacio
+  wear = prefs.getUChar("wear", DECOR_NONE);
+  stockDay = prefs.getUInt("stkd", 0);
+  stockN = prefs.getUChar("stkn", 0);
+  prefs.getBytes("stk", stock, sizeof(stock));
+  if (prefs.isKey("plot")) prefs.getBytes("plot", plots, sizeof(plots));
+  if (prefs.isKey("seed")) prefs.getBytes("seed", seeds, sizeof(seeds));
+  contestDay = prefs.getUInt("ctd", 0);
+  prefs.getBytes("rib", ribbons, sizeof(ribbons));
   prefs.getBytes("trt", treats, sizeof(treats));
   toys = prefs.getUChar("toys", 0x03);
   if (prefs.isKey("food")) prefs.getBytes("food", food, sizeof(food));
@@ -65,6 +100,14 @@ void Town::save() {
   prefs.putUInt("lday", loginDay);
   prefs.putUInt("own", ownedDecor);
   prefs.putBytes("plc", placed, sizeof(placed));
+  prefs.putUChar("wear", wear);
+  prefs.putUInt("stkd", stockDay);
+  prefs.putUChar("stkn", stockN);
+  prefs.putBytes("stk", stock, sizeof(stock));
+  prefs.putBytes("plot", plots, sizeof(plots));
+  prefs.putBytes("seed", seeds, sizeof(seeds));
+  prefs.putUInt("ctd", contestDay);
+  prefs.putBytes("rib", ribbons, sizeof(ribbons));
   prefs.putBytes("trt", treats, sizeof(treats));
   prefs.putUChar("toys", toys);
   prefs.putBytes("food", food, sizeof(food));
@@ -82,6 +125,14 @@ void Town::reset() {
   careToday = 0;
   ownedDecor = 0;
   memset(placed, DECOR_NONE, sizeof(placed));
+  wear = DECOR_NONE;
+  stockDay = 0;
+  stockN = 0;
+  memset(stock, DECOR_NONE, sizeof(stock));
+  for (auto &p : plots) p = Plot();
+  seeds[0] = 3; seeds[1] = 1; seeds[2] = 1;
+  contestDay = 0;
+  memset(ribbons, 0, sizeof(ribbons));
   memset(treats, 0, sizeof(treats));
   unlocked = forced = false;
   toys = 0x03;
@@ -130,14 +181,21 @@ bool Town::spend(uint16_t amount) {
 uint8_t Town::buy(uint8_t item, Pet &pet, Collection &col) {
   if (item >= SHOP_COUNT) return 4;
   const ShopItem &it = SHOP[item];
-  if (it.kind == IT_DECOR && owns(item)) return 2;
+  if (item >= SHOP_FIRST_COLLECT && !inStock(item)) return 4;  // solo lo del escaparate de hoy
+  if (it.kind != IT_TREAT && it.kind != IT_EGG && owns(item)) return 2;
   if (it.kind == IT_EGG && col.nurseryFull()) return 3;
   if (it.kind == IT_TREAT && (pet.isEgg() || pet.ceremony != CER_NONE)) return 4;
-  if (coins < it.price) return 1;
-  coins -= it.price;
-  if (it.kind == IT_DECOR) {
+  uint16_t price = priceOf(item);
+  if (coins < price) return 1;
+  coins -= price;
+  if (it.kind == IT_TOY) {
+    toys |= 1 << it.slot;
+  } else if (it.kind == IT_ACC) {
     ownedDecor |= 1UL << item;
-    if (placed[it.slot] == DECOR_NONE) placed[it.slot] = item;  // se coloca solo
+    wear = item;  // se lo pone enseguida
+  } else if (it.kind == IT_DECOR || it.kind == IT_PAPER) {
+    ownedDecor |= 1UL << item;
+    if (placed[it.slot] == DECOR_NONE || it.kind == IT_PAPER) placed[it.slot] = item;  // se coloca solo
   } else if (it.kind == IT_EGG) {
     uint8_t tier = random(100) < 70 ? EGG_COMMON : EGG_UNCOMMON;
     col.addEgg(pickEggSpeciesForTier(tier, pet), rollShiny(col.shinyCharm()), tier);
@@ -161,7 +219,7 @@ bool Town::useTreat(uint8_t item, Pet &pet) {
 }
 
 void Town::place(uint8_t item) {
-  if (item >= SHOP_COUNT || !owns(item) || SHOP[item].kind != IT_DECOR) return;
+  if (item >= SHOP_COUNT || !owns(item) || (SHOP[item].kind != IT_DECOR && SHOP[item].kind != IT_PAPER)) return;
   uint8_t s = SHOP[item].slot;
   placed[s] = placed[s] == item ? DECOR_NONE : item;
   save();
@@ -294,4 +352,190 @@ bool Town::rescueFood(uint32_t nowEpoch, uint8_t fullness) {
   lastRescue = nowEpoch;
   addFood(0, 3);
   return true;
+}
+
+// ---------- escaparate del dia, accesorios ----------
+static uint32_t mix32(uint32_t x) {
+  x ^= x >> 16;
+  x *= 0x7feb352dUL;
+  x ^= x >> 15;
+  x *= 0x846ca68bUL;
+  x ^= x >> 16;
+  return x;
+}
+
+bool Town::owns(uint8_t item) const {
+  if (item >= SHOP_COUNT) return false;
+  if (SHOP[item].kind == IT_TOY) return (toys >> SHOP[item].slot) & 1;
+  return item < 32 && ((ownedDecor >> item) & 1);
+}
+
+// cada dia, hasta 6 coleccionables que aun no tiene (orden barajado por el dia)
+void Town::refreshStock(uint32_t today) {
+  if (!today || stockDay == today) return;
+  stockDay = today;
+  uint8_t pool[SHOP_COUNT], n = 0;
+  for (uint8_t i = SHOP_FIRST_COLLECT; i < SHOP_COUNT; i++)
+    if (!owns(i)) pool[n++] = i;
+  uint32_t h = mix32(today * 2654435761UL + 17);
+  for (int i = n - 1; i > 0; i--) {  // Fisher-Yates determinista
+    h = mix32(h + i);
+    uint8_t j = h % (i + 1), t = pool[i];
+    pool[i] = pool[j];
+    pool[j] = t;
+  }
+  stockN = n < STOCK_N ? n : STOCK_N;
+  memset(stock, DECOR_NONE, sizeof(stock));
+  memcpy(stock, pool, stockN);
+  save();
+}
+
+bool Town::inStock(uint8_t item) const {
+  for (uint8_t k = 0; k < stockN; k++)
+    if (stock[k] == item) return true;
+  return false;
+}
+
+uint16_t Town::priceOf(uint8_t item) const {
+  if (item >= SHOP_COUNT) return 0;
+  uint16_t p = SHOP[item].price;
+  if (stockN && stock[0] == item) p = (uint16_t)(p * DEAL_PCT / 100);
+  return p;
+}
+
+void Town::toggleWear(uint8_t item) {
+  if (item >= SHOP_COUNT || SHOP[item].kind != IT_ACC || !owns(item)) return;
+  wear = wear == item ? DECOR_NONE : item;
+  save();
+}
+
+// ---------- tiempo ----------
+// invierno: nieve; verano: mas sol. Cambia cada 6 horas, igual para todos.
+uint8_t weatherAt(uint32_t day, uint8_t month, uint8_t hour) {
+  uint32_t r = mix32(day * 4 + hour / 6 + 0x5EED) % 100;
+  bool winter = month == 12 || month <= 2, summer = month >= 6 && month <= 8;
+  if (winter) return r < 30 ? W_SUN : r < 55 ? W_CLOUD : r < 75 ? W_RAIN : W_SNOW;
+  if (summer) return r < 60 ? W_SUN : r < 85 ? W_CLOUD : W_RAIN;
+  return r < 40 ? W_SUN : r < 70 ? W_CLOUD : W_RAIN;
+}
+
+// ---------- huerto ----------
+uint8_t Town::plotStage(uint8_t i) const {
+  if (i >= PLOTS || plots[i].kind == PLOT_EMPTY) return 0;
+  uint32_t g = plots[i].grow;
+  if (g >= GROW_SECS) return 4;
+  return (uint8_t)(1 + g * 3 / GROW_SECS);  // 1..3
+}
+
+bool Town::plant(uint8_t i, uint8_t seed, uint32_t nowEpoch) {
+  if (i >= PLOTS || seed >= SEED_KINDS || plots[i].kind != PLOT_EMPTY || !seeds[seed] || !nowEpoch) return false;
+  seeds[seed]--;
+  plots[i] = Plot();
+  plots[i].kind = seed;
+  plots[i].last = nowEpoch;
+  save();
+  return true;
+}
+
+bool Town::water(uint8_t i, uint32_t nowEpoch) {
+  if (i >= PLOTS || plots[i].kind == PLOT_EMPTY || plotStage(i) >= 4 || watered(i, nowEpoch)) return false;
+  gardenUpdate(nowEpoch, W_CLOUD);  // asienta lo crecido hasta ahora
+  plots[i].waterUntil = nowEpoch + WATER_SECS;
+  save();
+  return true;
+}
+
+// crece solo mientras esta regada (el sol acelera); nunca se seca ni se muere
+bool Town::gardenUpdate(uint32_t nowEpoch, uint8_t weather) {
+  if (!nowEpoch) return false;
+  bool changed = false;
+  for (uint8_t i = 0; i < PLOTS; i++) {
+    Plot &p = plots[i];
+    if (p.kind == PLOT_EMPTY) continue;
+    uint8_t before = plotStage(i);
+    if (!p.last || p.last > nowEpoch) p.last = nowEpoch;
+    uint32_t end = p.waterUntil < nowEpoch ? p.waterUntil : nowEpoch;
+    if (end > p.last) {
+      uint32_t g = end - p.last;
+      if (weather == W_SUN) g = g * 3 / 2;
+      p.grow = p.grow + g > GROW_SECS ? GROW_SECS : p.grow + g;
+    }
+    p.last = nowEpoch;
+    if ((weather == W_RAIN || weather == W_SNOW) && plotStage(i) < 4 && p.waterUntil < nowEpoch + WATER_SECS / 2) {
+      p.waterUntil = nowEpoch + WATER_SECS;  // la lluvia riega
+      changed = true;
+    }
+    if (plotStage(i) != before) changed = true;
+  }
+  if (changed) save();
+  return changed;
+}
+
+uint8_t Town::harvest(uint8_t i, bool &golden) {
+  golden = false;
+  if (plotStage(i) < 4) return 0;
+  uint8_t k = plots[i].kind, n = 4 + random(3);
+  golden = random(10) == 0;
+  if (golden) {
+    n += 2;
+    coins = coins + 20 > COIN_MAX ? COIN_MAX : coins + 20;
+  }
+  if (random(3) == 0 && seeds[k] < 99) seeds[k]++;  // a veces deja una semilla
+  plots[i] = Plot();
+  addFood(k, n);  // guarda
+  return n;
+}
+
+bool Town::buySeed(uint8_t k) {
+  if (k >= SEED_KINDS || seeds[k] >= 99 || coins < SEED_PRICE[k]) return false;
+  coins -= SEED_PRICE[k];
+  seeds[k]++;
+  save();
+  return true;
+}
+
+// ---------- concursos ----------
+uint8_t contestCategory(uint32_t today, bool withStyle) { return (uint8_t)(today % (withStyle ? CT_COUNT : CT_COUNT - 1)); }
+
+static uint16_t cap70(uint32_t v) { return v > 70 ? 70 : (uint16_t)v; }
+
+uint16_t contestBase(const Pet &p, const Town &t, uint8_t cat) {
+  switch (cat) {
+    case CT_CUTE: return cap70((p.joy + p.hygiene) * 25 / 200 + p.friendLv * 6 + p.bond / 6 + (t.wear != DECOR_NONE ? 8 : 0));
+    case CT_CLEVER: {
+      uint8_t n = 0;
+      for (uint8_t b = 0; b < 8; b++) n += (p.tricks >> b) & 1;
+      return cap70(n * 11 + p.friendLv * 4 + p.level() / 4);
+    }
+    case CT_SPEED: return cap70(p.speStat() / 3 + p.energy / 10);
+    case CT_STRENGTH: return cap70(p.atkStat() / 3 + p.fullness / 10);
+    default: {
+      uint8_t n = 0;
+      for (uint8_t s = 0; s < DS_COUNT; s++) n += t.placed[s] != DECOR_NONE;
+      return cap70(n * 9 + (t.wear != DECOR_NONE ? 18 : 0) + p.hygiene / 8);
+    }
+  }
+}
+
+// tres rivales del dia: de 30 a 85 puntos (el campeon suele rondar 70-85)
+void contestRivals(uint32_t today, uint16_t out[CONTEST_RIVALS], int16_t species[CONTEST_RIVALS]) {
+  for (uint8_t k = 0; k < CONTEST_RIVALS; k++) {
+    uint32_t h = mix32(today * 31 + k * 7919 + 3);
+    static const uint8_t LO[CONTEST_RIVALS] = { 60, 45, 30 }, SP[CONTEST_RIVALS] = { 26, 25, 25 };
+    out[k] = LO[k] + h % SP[k];
+    species[k] = (int16_t)(1 + (h >> 8) % 251);
+  }
+}
+
+uint8_t Town::finishContest(uint32_t today, uint8_t cat, uint16_t score, const uint16_t rivals[CONTEST_RIVALS]) {
+  if (contestDay == today || cat >= CT_COUNT) return 0xFF;
+  contestDay = today;
+  uint8_t place = 0;
+  for (uint8_t k = 0; k < CONTEST_RIVALS; k++)
+    if (rivals[k] > score) place++;
+  coins = coins + CONTEST_PRIZE[place] > COIN_MAX ? COIN_MAX : coins + CONTEST_PRIZE[place];
+  totalEarned += CONTEST_PRIZE[place];
+  if (place == 0 && ribbons[cat] < 255) ribbons[cat]++;
+  save();
+  return place;
 }

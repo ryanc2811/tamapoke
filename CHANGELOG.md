@@ -8,6 +8,16 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ## [Unreleased]
 
+### Added (shop, garden, weather and contests)
+
+- Daily Shop: six collectibles that rotate every morning, one of them on sale, plus treats always in stock.
+- New furniture, five backdrops that replace the landscape, six outfits that every Pokémon can wear, and
+  the Squeaky Duck and Yarn Ball for sale.
+- Weather by season (sun, clouds, rain, snow) on the main screen and walks.
+- Garden with three plots: plant, water and harvest berries; seeds in the Market.
+- Contest Hall: a daily contest with a timing show, rival Pokémon, coin prizes and ribbons.
+- Village now has Garden and Contest from Christmas (6 houses, 9 after New Year).
+
 ### Added (food economy)
 
 - Food now comes from a pantry: the feed menu shows how many of each are left, and an empty item can't be fed.

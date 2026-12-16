@@ -274,6 +274,14 @@ void companionTick();
 void companionEnergy(uint8_t src, uint8_t amount);
 void companionBoot();
 void drawDecor(bool night);
+extern uint8_t gWeather;
+extern bool gWeatherForced;
+extern int8_t gardenSeed;
+extern int16_t pmdHeadX, pmdHeadY, pmdHeadW;
+bool drawPaper(uint32_t now, bool night);
+void drawWeatherFx(uint32_t now, bool night);
+void drawWornHat();
+void extrasTick(uint32_t today, const struct tm &t);
 void coinsEarn(uint8_t src, uint16_t amount);
 void nyTick(uint16_t year);
 // mascota viva (pet_life.ino)
@@ -1145,6 +1153,23 @@ void handleSerial() {
     town.coins += 500;
     town.save();
     Serial.println("DONE");
+  } else if (line == "XGROW") {  // prueba: el huerto queda listo para recoger
+    for (auto &p : town.plots)
+      if (p.kind != PLOT_EMPTY) p.grow = GROW_SECS;
+    town.save();
+    Serial.println("DONE");
+  } else if (line.startsWith("XWX ")) {  // prueba: tiempo 0 sol, 1 nubes, 2 lluvia, 3 nieve
+    gWeather = (uint8_t)(line.substring(4).toInt() % W_COUNT);
+    gWeatherForced = true;
+    Serial.println("DONE");
+  } else if (line == "XSHOP") {  // prueba: nuevo escaparate ya
+    town.stockDay = 0;
+    town.refreshStock(villageEpoch() ? clockLocalDay(villageEpoch()) : 1);
+    Serial.println("DONE");
+  } else if (line == "XCONTEST") {  // prueba: otro concurso hoy
+    town.contestDay = 0;
+    town.save();
+    Serial.println("DONE");
   } else if (line == "XEXP") {  // prueba: la expedicion en curso vuelve ya
     if (town.exploring()) { town.exp.startEpoch = 1; town.save(); }
     Serial.println("DONE");
@@ -1720,6 +1745,8 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
   else if (h < 8)       { top = C565(0xd1, 0x6a, 0x86); bot = C565(0xf3, 0xb8, 0x7c); }  // amanecer
   else if (h < 18)      { top = C565(0x8f, 0xc8, 0xea); bot = C565(0xdc, 0xee, 0xe6); }  // dia
   else                  { top = C565(0xc7, 0x5a, 0x4a); bot = C565(0xf0, 0xae, 0x64); }  // atardecer
+  bool overcast = gWeather == W_RAIN || gWeather == W_SNOW;
+  if (overcast && !night) { top = C565(0x8a, 0x96, 0xa6); bot = C565(0xc4, 0xcc, 0xd4); }  // cielo gris
 
   // cielo en bandas
   for (int y = 0; y < HORIZON; y += 8)
@@ -1730,6 +1757,8 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
     gfx->fillCircle(360, 78, 24, C565(0xe8, 0xee, 0xf5));
     gfx->fillCircle(370, 72, 22, lerp565(top, bot, 78, HORIZON));  // creciente
     for (auto &st : STARS) gfx->fillRect(st[0], st[1], 4, 4, UI_WHITE);
+  } else if (overcast) {
+    // sin sol: las nubes las pone drawWeatherFx
   } else if (h < 18) {
     gfx->fillCircle(360, 84, 26, h < 8 ? C565(0xff, 0xd9, 0x8a) : C565(0xff, 0xe7, 0x9f));
     drawClouds(now, C565(0xff, 0xff, 0xff));
@@ -2053,8 +2082,10 @@ bool render() {
   gNight = pet.sleeping || h < 6 || h >= 20;
   // drawScene cubre la pantalla completa (LCD_WIDTH x LCD_HEIGHT): sin fillScreen(NEGRO) previo para
   // que un flush DMA solapado nunca capture negro a medias (anti-parpadeo)
-  drawScene(pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome, millis(), gNight);
+  if (!drawPaper(millis(), gNight))  // fondo comprado en la Tienda, o el paisaje del bioma
+    drawScene(pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome, millis(), gNight);
   drawDecor(gNight);  // Año Nuevo: adornos de la casa
+  drawWeatherFx(millis(), gNight);
 
   if (pet.ceremony) {
     const DexEntry &d = DEX_TBL[pet.speciesId];
@@ -2099,7 +2130,9 @@ bool render() {
     drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
     drawStreakBadge();
     drawHomeMates();  // los que viven en casa, detras
+    pmdHeadX = -1;
     drawPet();
+    drawWornHat();  // gorro/lazo anclado a la cabeza del sprite
     drawBath();
     drawPoops();
     lifeDrawFx();  // corazones, juguete, baño, "!", cumpleaños
@@ -4197,6 +4230,25 @@ void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool
   // anclar por los pies (a.base), no por el alto del lienzo: asi las acciones
   // con padding distinto (Hurt, Eat...) quedan todas a la misma altura de suelo
   int x0 = cx - a.w * s / 2, y0 = groundY - (a.base ? a.base : a.h) * s;
+  // cabeza: primera fila con pixeles; centro y anchura algo mas abajo (sin orejas sueltas)
+  {
+    int top = -1, c0 = a.w, c1 = -1, w0 = a.w, w1 = -1;
+    int probe = a.h / 7 < 3 ? 3 : a.h / 7;
+    for (int r = 0; r < a.h && (top < 0 || r <= top + probe); r++) {
+      const uint8_t *row = fr + r * a.w;
+      for (int c = 0; c < a.w; c++) {
+        if (row[c] == 0xFF) continue;
+        if (top < 0) top = r;
+        if (r <= top + 2) { if (c < c0) c0 = c; if (c > c1) c1 = c; }
+        if (r == top + probe) { if (c < w0) w0 = c; if (c > w1) w1 = c; }
+      }
+    }
+    if (top >= 0) {
+      pmdHeadX = x0 + (w1 >= w0 ? w0 + w1 + 1 : c0 + c1 + 1) * s / 2;  // centro del craneo, no de una oreja
+      pmdHeadY = y0 + (top + (probe / 2 > 2 ? probe / 2 : 2)) * s;
+      pmdHeadW = (w1 >= w0 ? w1 - w0 + 1 : c1 - c0 + 1) * s;
+    }
+  }
   for (int r = 0; r < a.h; r++) {
     const uint8_t *row = fr + r * a.w;
     forRuns(a.w, [&](int c) { return indexedKey(row[c], sil); },
