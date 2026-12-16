@@ -258,12 +258,13 @@ TEST(vida, caricias_y_sitio_favorito) {
   p.joy = 50;
   p.bond = 0;
   p.strokePet(true);
-  CHECK_EQ(p.joy, (uint8_t)53);
+  CHECK_EQ(p.joy, (uint8_t)52);
   CHECK_EQ(p.bond, (uint8_t)1);
   p.strokePet(false);
-  CHECK_EQ(p.joy, (uint8_t)54);
+  CHECK_EQ(p.joy, (uint8_t)53);
   for (int i = 0; i < 100; i++) p.strokePet(true);
   CHECK(p.bond <= 20);  // el tope diario del vinculo tambien vale para las caricias
+  CHECK(p.joy <= 53 + 4 * 2);  // solo 6 pasadas por ventana alegran: no se llena solo con mimos
 }
 
 TEST(vida, enfermedad_se_cura_y_no_es_mortal) {

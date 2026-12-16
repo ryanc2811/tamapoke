@@ -123,7 +123,7 @@ void drawHomeMates() {
         lifeReact(PMD_POSE, 1600, false);
         lifeFx((int)((m.x + beh.x) / 2), PET_GROUND - 150, 0);
         matesBond(k, 2);
-        pet.applyBoost(0, 2, 0, 0);
+        pet.applyBoost(0, 1, 0, 0);
       }
     }
     drawPmdActM(matePmd[k], act, (int)m.x, PET_GROUND - 8, t, true, false, 3);
@@ -193,7 +193,7 @@ static void walkFinish() {
   walkStage = 1;
   wildPmd.unload();
   uint32_t today = tdToday();
-  pet.applyBoost(0, 15, -8, 0);
+  pet.applyBoost(-12, 15, -12, -10);  // vuelve contento, con hambre y con barro
   pet.gainBond(2);
   companionEnergy(EN_GAME, 10);
   if (walkCoins) town.earn(CO_EXPLORE, walkCoins, today);

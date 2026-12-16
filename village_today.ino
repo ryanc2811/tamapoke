@@ -1022,6 +1022,20 @@ void companionTick() {
   lastWorldSpecies = pet.speciesId;
   lastWorldUid = pet.uid;
   lifeBirthdayCheck(today, t);
+  // una hora seguida bien cuidado (todo >= 50, despierto): crece mas rapido
+  static uint16_t goodHalfMins = 0;
+  if (!pet.sleeping && pet.lowestStat() >= 50) {
+    if (++goodHalfMins >= 120) {
+      goodHalfMins = 0;
+      pet.addXp(15);
+      coinsEarn(CO_CARE, 5);
+      char m[48];
+      snprintf(m, sizeof(m), "%s feels looked after! +XP", buddyName());
+      villageToast(m, 2400);
+    }
+  } else if (!pet.sleeping) {
+    goodHalfMins = 0;
+  }
   // hitos de amistad
   uint8_t lv = friendLevelFor(pet.bond);
   if (lv > pet.friendLv) {

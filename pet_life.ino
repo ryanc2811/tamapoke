@@ -183,7 +183,7 @@ static void teachTrick(uint8_t t) {
   if ((int)random(100) < chance) {
     lifePerformTrick(t);
     lifeFx((int)beh.x, PET_GROUND - lfSpriteH() - 10, 1);
-    pet.applyBoost(0, 3, -2, 0);
+    pet.applyBoost(-1, 2, -2, 0);
     if (!learned && ++pet.trickXp[t] >= TRICK_XP) {
       pet.tricks |= 1 << t;
       char m[48];
@@ -599,7 +599,7 @@ bool lifeDrive(uint32_t now, uint8_t &act, uint32_t &t, bool &loop) {
       lfCatchAt = now;
       lfVx = (random(2) ? 1 : -1) * (160 + random(180));
       lfVy = 160 + random(160);
-      pet.applyBoost(0, fav ? 3 : 1, -1, 0);
+      pet.applyBoost(-1, fav ? 3 : 2, -2, -1);  // jugar da hambre y ensucia
       if (fav) pet.gainBond(1);
       lifeFx((int)beh.x, PET_GROUND - lfSpriteH(), fav ? 0 : 2);
       if (fav && !(pet.found & 2)) {
@@ -678,7 +678,7 @@ void lifeOnCaress() {
   uint32_t now = millis();
   if (now < lfAttnUntil) {
     lfAttnUntil = 0;
-    pet.applyBoost(0, 8, 0, 0);
+    pet.applyBoost(0, 6, 0, 0);
     pet.gainBond(1);
     lifeReact(PMD_POSE, 1200, false);
     for (int k = 0; k < 3; k++) lifeFx((int)beh.x - 30 + k * 30, PET_GROUND - lfSpriteH() - k * 10, 0);
@@ -688,11 +688,80 @@ void lifeOnCaress() {
   }
 }
 
+// ---------- necesidades: pide lo que le falta, y lo agradece ----------
+// Si una barra lleva 15 s por debajo de 35, aparece un bocadillo con lo que
+// quiere (comida, jugar, dormir, baño). Cuando lo recibe (barra >= 70) da las
+// gracias: corazones, vinculo, experiencia y unas monedas.
+#define NEED_LOW 35
+#define NEED_OK 70
+#define NEED_DELAY_MS 15000
+int8_t lfNeed = -1;
+uint32_t lfNeedSince = 0;
+bool lfNeedShown = false;
+
+static uint8_t needValue(int8_t n) {
+  switch (n) {
+    case 0: return pet.fullness;
+    case 1: return pet.joy;
+    case 2: return pet.energy;
+    default: return pet.hygiene;
+  }
+}
+
+static int8_t lowestNeed() {
+  int8_t best = -1;
+  uint8_t v = NEED_LOW;
+  for (int8_t n = 0; n < 4; n++)
+    if (needValue(n) < v) { v = needValue(n); best = n; }
+  return best;
+}
+
+static void needTick(uint32_t now, int headY) {
+  if (lfNeedShown && lfNeed >= 0 && needValue(lfNeed) >= NEED_OK) {  // ¡gracias!
+    lfNeedShown = false;
+    lfNeed = -1;
+    pet.gainBond(1);
+    pet.addXp(10);  // crece mejor cuando le das lo que pide
+    coinsEarn(CO_CARE, 3);
+    lifeReact(PMD_POSE, 1400, false);
+    for (int k = 0; k < 3; k++) lifeFx((int)beh.x - 30 + k * 30, headY - k * 8, 0);
+    char m[40];
+    snprintf(m, sizeof(m), "%s: Thank you!", petDisplayNameSafe());
+    villageToast(m, 1800);
+    return;
+  }
+  int8_t n = lowestNeed();
+  if (pet.sleeping || lfBathStage || lfPlay) return;
+  if (n < 0) {
+    if (!lfNeedShown) lfNeed = -1;
+    return;
+  }
+  if (n != lfNeed) {
+    if (lfNeedShown && lfNeed >= 0 && needValue(lfNeed) < NEED_OK) return;  // sigue con lo de antes
+    lfNeed = n;
+    lfNeedSince = now;
+    lfNeedShown = false;
+  }
+  if (!lfNeedShown && now - lfNeedSince > NEED_DELAY_MS) lfNeedShown = true;
+  if (!lfNeedShown) return;
+  // bocadillo de pensamiento con el icono de lo que quiere
+  int bx = (int)beh.x - 54, by = headY - 6;
+  int bob = (now / 500) % 2 ? 0 : -2;
+  gfx->fillCircle(bx + 18, by + 30 + bob, 4, UI_WHITE);
+  gfx->fillCircle(bx + 26, by + 22 + bob, 6, UI_WHITE);
+  gfx->fillCircle(bx, by + bob, 22, UI_WHITE);
+  gfx->drawCircle(bx, by + bob, 22, UI_INK);
+  const char *const *icon = lfNeed == 0 ? SPR_ICON_FOOD : lfNeed == 1 ? SPR_ICON_PLAY : lfNeed == 2 ? SPR_ICON_LIGHT
+                                                                                                  : SPR_ICON_CLEAN;
+  drawMap(icon, 16, bx - 16, by - 16 + bob, 2, false);
+}
+
 // ---------- dibujo encima del bicho (lo llama render tras drawPet) ----------
 void lifeDrawFx() {
   if (pet.isEgg()) return;
   uint32_t now = millis();
   int headY = PET_GROUND - lfSpriteH();
+  needTick(now, headY);
   if (lfPlay) {
     toyPhysics(now);
     drawToy(lfToy, (int)lfTx, PET_GROUND - 14 - (int)lfTy, 14);

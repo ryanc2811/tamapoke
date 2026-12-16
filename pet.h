@@ -111,7 +111,10 @@ public:
   uint8_t found = 0;
   bool sick = false;
   void giveMedicine();
-  void strokePet(bool favourite);      // caricia con el dedo (sin el limite de un toque)
+  void strokePet(bool favourite);      // caricia con el dedo (rinde menos si abusas)
+  uint32_t strokeWinAt = 0;            // ventana de 10 min de las caricias
+  uint8_t strokeWinN = 0;
+  bool strokeWinOn = false;
   // sin perdidas permanentes: nunca se escapa (las necesidades y los descuidos
   // siguen contando, como un Tamagotchi, pero todo se recupera; apagada, las
   // barras no bajan de 15). En vacaciones se congelan. Lo activa el sketch.

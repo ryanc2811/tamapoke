@@ -1020,7 +1020,14 @@ void Pet::giveMedicine() {
 // vinculo lo pone addBond)
 void Pet::strokePet(bool favourite) {
   if (ceremony != CER_NONE || isEgg() || sleeping) return;
-  joy = clamp100(joy + (favourite ? 3 : 1));
+  // las primeras 6 pasadas de cada 10 min alegran; luego solo corazones (los
+  // mimos no sustituyen a jugar, pasear o comer)
+  uint32_t now = millis();
+  if (!strokeWinOn || now - strokeWinAt > 600000UL) { strokeWinOn = true; strokeWinAt = now; strokeWinN = 0; }
+  if (strokeWinN < 6) {
+    strokeWinN++;
+    joy = clamp100(joy + (favourite ? 2 : 1));
+  }
   heartUntil = millis() + HEART_MS;
   if (favourite || random(3) == 0) addBond(1);
   registerCare();
