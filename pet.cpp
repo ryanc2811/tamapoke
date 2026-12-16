@@ -200,7 +200,8 @@ void Pet::tick() {
     goodTicks = 0;
   }
 
-  int dJoy = -1;
+  // la alegria baja ~1,5/min despierto: hay que jugar, pasear y mimar a menudo
+  int dJoy = (ageMinutes & 1) ? -2 : -1;
   if (fullness < 30) dJoy -= 2;
   if (hygiene < 30) dJoy -= 2;
   if (sick) dJoy -= 1;
@@ -702,7 +703,14 @@ void Pet::clean() {
 void Pet::caress() {
   if (ceremony != CER_NONE) return;
   if (isEgg() || sleeping) return;
-  joy = clamp100(joy + 5);
+  // comparte la ventana de las caricias: unos pocos mimos alegran, tocarle sin
+  // parar ya solo da corazones (antes cada toque eran +5 y la barra no bajaba)
+  uint32_t now = millis();
+  if (!strokeWinOn || now - strokeWinAt > 600000UL) { strokeWinOn = true; strokeWinAt = now; strokeWinN = 0; }
+  if (strokeWinN < 6) {
+    strokeWinN += 2;
+    joy = clamp100(joy + 5);
+  }
   heartUntil = millis() + HEART_MS;
   addBond(1);
   registerCare();
