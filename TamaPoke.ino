@@ -4238,8 +4238,13 @@ void drawPetPMD() {
   } else if (lifeDrive(now, act, lifeT, loop)) {  // caricias, juguete, baño, trucos...
     useLifeT = true;
     if (!pmd.has(act)) act = PMD_IDLE;
-  } else if (m == MOOD_SAD && pmd.has(PMD_HURT)) {
-    act = PMD_HURT;
+  } else if (m == MOOD_SAD) {
+    // decaido (cansado, con hambre, sucio o pachucho): quieto y a camara lenta,
+    // sentado si sabe. El "golpe" (Hurt) queda solo para los combates.
+    act = (pet.energy > pet.lowestStat() && pmd.has(PMD_SIT)) ? PMD_SIT : PMD_IDLE;
+    useLifeT = true;
+    lifeT = now / 3;
+    loop = true;
   } else {
     // contento: el planificador decide (idle / paseo / gesto)
     if (now > beh.until) behNext();
