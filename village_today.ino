@@ -850,6 +850,7 @@ static void advTap(int16_t x, int16_t y) {
       col.addEgg(pickEggSpeciesForTier(tier, pet), rollShiny(col.shinyCharm()), tier);
     } else advRes.egg = false;
   }
+  if (random(100) < 50) town.addFood(random(3), 2);  // a veces trae bayas
   pet.applyBoost(0, 10, 0, 0);
   todayScr = TD_ADVDONE;
   scrAt = millis();
@@ -1022,6 +1023,9 @@ void companionTick() {
   lastWorldSpecies = pet.speciesId;
   lastWorldUid = pet.uid;
   lifeBirthdayCheck(today, t);
+  // comida gratis: la cesta del dia (desde las 7) y el rescate si no queda nada
+  if (t.tm_hour >= 7 && town.dailyBasket(today)) villageToast("A basket of berries arrived!", 2600);
+  if (town.rescueFood(villageEpoch(), pet.fullness)) villageToast("Nurse El left some berries", 2600);
   // una hora seguida bien cuidado (todo >= 50, despierto): crece mas rapido
   static uint16_t goodHalfMins = 0;
   if (!pet.sleeping && pet.lowestStat() >= 50) {

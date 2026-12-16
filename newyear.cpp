@@ -25,6 +25,9 @@ const ShopItem SHOP[SHOP_COUNT] = {
   { "Gift Pile",     "Presents for everyone", 110, IT_DECOR, DS_LEFT,  0, 0, 0, 0, 0 },
 };
 
+const char *const FOOD_NAMES[FOOD_KINDS] = { "Red berry", "Blue berry", "Green berry", "Candy", "Donut" };
+const uint8_t FOOD_PRICE[FOOD_KINDS] = { 5, 8, 8, 12, 20 };
+
 const Place PLACES[PLACE_COUNT] = {
   { "Berry Meadow",   30,  5,  10,  25 },
   { "Sandy Beach",    60, 10,  20,  45 },
@@ -45,6 +48,9 @@ void Town::begin() {
   prefs.getBytes("plc", placed, sizeof(placed));
   prefs.getBytes("trt", treats, sizeof(treats));
   toys = prefs.getUChar("toys", 0x03);
+  if (prefs.isKey("food")) prefs.getBytes("food", food, sizeof(food));
+  basketDay = prefs.getUInt("bskt", 0);
+  lastRescue = prefs.getUInt("resc", 0);
   unlocked = prefs.getBool("open", false);
   forced = prefs.getBool("forc", false);
   Expedition tmp;
@@ -61,6 +67,9 @@ void Town::save() {
   prefs.putBytes("plc", placed, sizeof(placed));
   prefs.putBytes("trt", treats, sizeof(treats));
   prefs.putUChar("toys", toys);
+  prefs.putBytes("food", food, sizeof(food));
+  prefs.putUInt("bskt", basketDay);
+  prefs.putUInt("resc", lastRescue);
   prefs.putBool("open", unlocked);
   prefs.putBool("forc", forced);
   prefs.putBytes("exp", &exp, sizeof(exp));
@@ -76,6 +85,10 @@ void Town::reset() {
   memset(treats, 0, sizeof(treats));
   unlocked = forced = false;
   toys = 0x03;
+  static const uint8_t START[FOOD_KINDS] = { 10, 3, 3, 2, 2 };
+  memcpy(food, START, sizeof(food));
+  basketDay = 0;
+  lastRescue = 0;
   exp = Expedition();
 }
 
@@ -234,4 +247,51 @@ void exploreStory(const PetRecord &who, uint8_t place, const ExploreResult &r, c
   if (r.egg) snprintf(out[2], 72, "It came home with an egg and %u coins!", r.coins);
   else if (r.treat >= 0) snprintf(out[2], 72, "It found a %s and %u coins!", SHOP[r.treat].name, r.coins);
   else snprintf(out[2], 72, "It came home with %u coins.", r.coins);
+}
+
+// ---------- despensa ----------
+bool Town::useFood(uint8_t k) {
+  if (!hasFood(k)) return false;
+  food[k]--;
+  save();
+  return true;
+}
+
+bool Town::buyFood(uint8_t k) {
+  if (k >= FOOD_KINDS || food[k] >= FOOD_MAX || coins < FOOD_PRICE[k]) return false;
+  coins -= FOOD_PRICE[k];
+  food[k]++;
+  save();
+  return true;
+}
+
+void Town::addFood(uint8_t k, uint8_t n) {
+  if (k >= FOOD_KINDS) return;
+  food[k] = food[k] + n > FOOD_MAX ? FOOD_MAX : food[k] + n;
+  save();
+}
+
+bool Town::pantryEmpty() const {
+  for (uint8_t k = 0; k < FOOD_KINDS; k++)
+    if (food[k]) return false;
+  return true;
+}
+
+// cada dia llega una cesta gratis: lo basico nunca depende de las monedas
+bool Town::dailyBasket(uint32_t today) {
+  if (!today || basketDay == today) return false;
+  basketDay = today;
+  addFood(0, BASKET_RED);
+  addFood(1 + random(2), 2);
+  return true;
+}
+
+// sin comida y con hambre: Nurse El deja unas bayas (como mucho cada 4 h)
+bool Town::rescueFood(uint32_t nowEpoch, uint8_t fullness) {
+  if (!nowEpoch || fullness >= 25) return false;
+  if (food[0] || food[1] || food[2]) return false;
+  if (lastRescue && nowEpoch - lastRescue < RESCUE_SECS) return false;
+  lastRescue = nowEpoch;
+  addFood(0, 3);
+  return true;
 }

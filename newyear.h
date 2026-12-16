@@ -20,6 +20,14 @@ enum : uint8_t {
 };
 #define CARE_COIN_CAP 30      // monedas por cuidados al dia (tope)
 
+// ---- comida: se gasta al dar de comer y se compra en el Mercado ----
+#define FOOD_KINDS 5
+extern const char *const FOOD_NAMES[FOOD_KINDS];
+extern const uint8_t FOOD_PRICE[FOOD_KINDS];
+#define FOOD_MAX 99
+#define BASKET_RED 6          // la cesta diaria trae 6 rojas + 2 de otra
+#define RESCUE_SECS (4UL * 3600)
+
 // ---- catalogo de la tienda ----
 enum : uint8_t { IT_TREAT = 0, IT_DECOR, IT_EGG };
 enum : uint8_t { DS_LEFT = 0, DS_RIGHT, DS_WALL, DS_FLOOR, DS_COUNT };  // huecos de decoracion
@@ -71,6 +79,10 @@ public:
   uint8_t placed[DS_COUNT] = { DECOR_NONE, DECOR_NONE, DECOR_NONE, DECOR_NONE };
   uint8_t treats[SHOP_COUNT] = { 0 };  // golosinas guardadas (de expediciones)
   uint8_t toys = 0x03;        // juguetes que tiene (bit por TOY_*): pelota y peluche de serie
+  // despensa (desde Navidad): baya roja, azul, verde, chuche, donut
+  uint8_t food[FOOD_KINDS] = { 10, 3, 3, 2, 2 };
+  uint32_t basketDay = 0;     // cesta de comida diaria (gratis)
+  uint32_t lastRescue = 0;    // ultimo "rescate" de bayas (epoch) si se queda sin nada
   bool unlocked = false;      // Año Nuevo ya abierto (con regalo dado)
   bool forced = false;        // abierto antes de tiempo (XNY)
   Expedition exp;
@@ -92,6 +104,15 @@ public:
   uint8_t buy(uint8_t item, Pet &pet, Collection &col);
   bool useTreat(uint8_t item, Pet &pet);   // golosina guardada
   void place(uint8_t item);                // pone/quita un adorno en su hueco
+
+  // despensa
+  bool hasFood(uint8_t k) const { return k < FOOD_KINDS && food[k] > 0; }
+  bool useFood(uint8_t k);
+  bool buyFood(uint8_t k);     // gasta monedas
+  void addFood(uint8_t k, uint8_t n);
+  bool dailyBasket(uint32_t today);              // true si llego la cesta de hoy
+  bool rescueFood(uint32_t nowEpoch, uint8_t fullness);  // nunca pasa hambre sin salida
+  bool pantryEmpty() const;
 
   // expediciones
   bool exploring() const { return exp.startEpoch != 0; }

@@ -211,7 +211,7 @@ TEST(tick, despierto_baja_comida_2_y_energia_1_por_minuto) {
   CHECK_EQ(p.fullness, (uint8_t)80);
   CHECK_EQ(p.energy, (uint8_t)90);
   CHECK_EQ(p.hygiene, (uint8_t)90);
-  CHECK_EQ(p.joy, (uint8_t)85);  // ~1,5/min
+  CHECK_EQ(p.joy, (uint8_t)70);  // 3/min
   CHECK_EQ(p.ageMinutes, (uint32_t)10);
   CHECK_EQ(p.poops, (uint8_t)0);
 }

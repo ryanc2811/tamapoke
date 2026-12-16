@@ -337,6 +337,12 @@ void walkTap(int16_t x, int16_t y) {
         char m[64];
         snprintf(m, sizeof(m), "A new toy: a %s!", TOYN[t]);
         walkSay(m, 3500);
+      } else if (r < 55) {
+        uint8_t k = random(3), n = 2 + random(2);
+        town.addFood(k, n);
+        char m[48];
+        snprintf(m, sizeof(m), "%u %ss inside!", n, FOOD_NAMES[k]);
+        walkSay(m, 2500);
       } else {
         uint16_t c = 5 + random(16);
         walkCoins += c;

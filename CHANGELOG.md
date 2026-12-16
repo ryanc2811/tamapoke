@@ -8,6 +8,19 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ## [Unreleased]
 
+### Added (food economy)
+
+- Food now comes from a pantry: the feed menu shows how many of each are left, and an empty item can't be fed.
+- Market (coin bag on the feed menu) sells berries, candy and donuts, so coins finally have a use.
+- Free food every day (berry basket), plus berries from walks, adventures and daily battle wins; Nurse El
+  leaves berries if the pantry runs dry and the Pokémon is hungry, so it can never starve.
+
+### Changed
+
+- JOY drains about 3 per minute while awake (was ~1.5); stroking gives joy only for the first few strokes
+  every 10 minutes.
+- Medicine is given from the Clean toolbox only (removed from the feed menu).
+
 ### Added (a living pet: Tamagotchi and Nintendogs first)
 
 - Touch petting with a favourite spot for each Pokémon, dozing off while stroked, and an attention "!" to answer.

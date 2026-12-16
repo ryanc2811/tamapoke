@@ -200,8 +200,8 @@ void Pet::tick() {
     goodTicks = 0;
   }
 
-  // la alegria baja ~1,5/min despierto: hay que jugar, pasear y mimar a menudo
-  int dJoy = (ageMinutes & 1) ? -2 : -1;
+  // la alegria baja ~3/min despierto: hay que jugar, pasear y mimar a menudo
+  int dJoy = -3;  // ~3 por minuto despierto
   if (fullness < 30) dJoy -= 2;
   if (hygiene < 30) dJoy -= 2;
   if (sick) dJoy -= 1;

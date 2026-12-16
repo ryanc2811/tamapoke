@@ -168,3 +168,34 @@ TEST(newyear, golosina_guardada) {
   CHECK_EQ(p.energy, (uint8_t)45);
   CHECK(!t.useTreat(2, p));
 }
+
+TEST(newyear, despensa_mercado_cesta_y_rescate) {
+  mockNvsReset();
+  Town t;
+  t.begin();
+  CHECK_EQ(t.food[0], (uint8_t)10);  // se empieza con comida
+  CHECK(t.useFood(0));
+  CHECK_EQ(t.food[0], (uint8_t)9);
+  t.coins = 0;
+  CHECK(!t.buyFood(0));  // sin monedas no se compra
+  t.coins = 20;
+  CHECK(t.buyFood(1));
+  CHECK_EQ(t.coins, (uint32_t)(20 - FOOD_PRICE[1]));
+  // la cesta diaria: una vez al dia y gratis
+  uint8_t before = t.food[0];
+  CHECK(t.dailyBasket(100));
+  CHECK(!t.dailyBasket(100));
+  CHECK_EQ(t.food[0], (uint8_t)(before + BASKET_RED));
+  CHECK(t.dailyBasket(101));
+  // sin bayas y con hambre: rescate, pero no mas de una vez cada 4 h
+  t.food[0] = t.food[1] = t.food[2] = 0;
+  CHECK(!t.rescueFood(1000000, 60));  // no tiene hambre
+  CHECK(t.rescueFood(1000000, 10));
+  CHECK_EQ(t.food[0], (uint8_t)3);
+  t.food[0] = 0;
+  CHECK(!t.rescueFood(1000000 + 3600, 10));
+  CHECK(t.rescueFood(1000000 + RESCUE_SECS, 10));
+  Town u;
+  u.begin();
+  CHECK_EQ(u.food[0], (uint8_t)3);  // la despensa se guarda
+}

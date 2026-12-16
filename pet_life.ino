@@ -6,6 +6,7 @@
 // cumpleaños. Contenido nuevo solo en ingles.
 // Va despues de TamaPoke.ino (orden alfabetico: pet_life < village*).
 
+extern bool marketOpen;
 #define LF_PINK 0xF2D2
 #define LF_GREY 0x8410
 
@@ -403,7 +404,7 @@ static void drawBathFx(uint32_t now) {
 
 // ---------- tactil: lo llama handleTouch ----------
 static bool lfMainIdle() {
-  return !galleryOpen && !villageOpen && !todayOpen && !walkOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
+  return !galleryOpen && !villageOpen && !todayOpen && !walkOpen && !marketOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
          !battleOpen && !gameOpen && !sackOpen && !playMenuUntil && !feedMenuUntil && !confirmUntil &&
          !choiceUntil && !pet.ceremony && !pet.isEgg() && !pet.evolving() && !pet.awaitingStarter();
 }
@@ -980,4 +981,92 @@ bool lifeToolsTap(int16_t x, int16_t y) {
       break;
   }
   return true;
+}
+
+// ---------- Mercado (desde Navidad): comida a cambio de monedas ----------
+// La comida basica tambien llega gratis (cesta diaria, paseos, aventuras,
+// combate diario) y nunca se pasa hambre sin salida (rescueFood).
+bool marketOpen = false;
+#define MK_Y0 96
+#define MK_RH 50
+
+void openMarket() {
+  marketOpen = true;
+  sfxPlay(SFX_TAP);
+}
+
+static const char *const *foodIcon(uint8_t k) {
+  switch (k) {
+    case 0: return SPR_ICON_FOOD;
+    case 1: return SPR_ICON_BERRY_B;
+    case 2: return SPR_ICON_BERRY_G;
+    case 3: return SPR_ICON_CANDY;
+    default: return SPR_ICON_DONUT;
+  }
+}
+
+static uint8_t marketKinds() { return pet.lovesDonuts() ? FOOD_KINDS : FOOD_KINDS - 1; }
+
+void renderMarket() {
+  gfx->fillScreen(RGB565_BLACK);
+  fillBackdrop(0xFFDB);
+  gfx->setTextColor(LF_PINK);
+  setSize(3);
+  setCur(centerX("Market", 3), 30);
+  printT("Market");
+  char s[24];
+  snprintf(s, sizeof(s), "%lu", (unsigned long)town.coins);
+  int w = textW(s, 2);
+  drawCoin(CX - w / 2 - 12, 70, 7);
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(CX - w / 2 + 2, 63);
+  printT(s);
+  for (uint8_t k = 0; k < marketKinds(); k++) {
+    int y = MK_Y0 + k * MK_RH;
+    bool can = town.coins >= FOOD_PRICE[k] && town.food[k] < FOOD_MAX;
+    gfx->fillRoundRect(CX - 170, y, 340, MK_RH - 6, 12, UI_WHITE);
+    gfx->drawRoundRect(CX - 170, y, 340, MK_RH - 6, 12, can ? LF_PINK : UI_TRACK);
+    drawMap(foodIcon(k), 16, CX - 160, y + 6, 2, false);
+    gfx->setTextColor(UI_INK);
+    setSize(2);
+    setCur(CX - 120, y + 8);
+    printT(FOOD_NAMES[k]);
+    snprintf(s, sizeof(s), "have %u", town.food[k]);
+    gfx->setTextColor(LF_GREY);
+    setSize(1);
+    setCur(CX - 120, y + 28);
+    printT(s);
+    snprintf(s, sizeof(s), "%u", FOOD_PRICE[k]);
+    gfx->setTextColor(can ? UI_INK : UI_BAR_BAD);
+    setSize(2);
+    int pw = textW(s, 2);
+    setCur(CX + 156 - pw, y + 14);
+    printT(s);
+    drawCoin(CX + 144 - pw, y + 21, 6);
+  }
+  gfx->setTextColor(LF_GREY);
+  setSize(1);
+  const char *h = "Tap to buy one.  A free basket arrives every day.";
+  setCur(centerX(h, 1), MK_Y0 + marketKinds() * MK_RH + 4);
+  printT(h);
+  gfx->setTextColor(LF_GREY);
+  setSize(2);
+  setCur(centerX("< back", 2), 392);
+  printT("< back");
+  flushUI();
+}
+
+void marketTap(int16_t x, int16_t y) {
+  if (y < 56 || y > 380) { marketOpen = false; return; }
+  if (y < MK_Y0) return;
+  int k = (y - MK_Y0) / MK_RH;
+  if (k < 0 || k >= marketKinds()) return;
+  if (town.buyFood((uint8_t)k)) {
+    sfxPlay(SFX_TAP);
+    lifeFx(CX + 120, MK_Y0 + k * MK_RH, 1);
+  } else {
+    sfxPlay(SFX_DENY);
+    villageToast(town.food[k] >= FOOD_MAX ? "Your pantry is full" : "Not enough coins", 1500);
+  }
 }

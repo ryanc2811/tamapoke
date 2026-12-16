@@ -292,6 +292,11 @@ void lifeStartPlay();
 void lifeBirthdayCheck(uint32_t today, const struct tm &t);
 void startWalk();
 void lifeOpenTools();
+void drawCoin(int x, int y, int r);
+extern bool marketOpen;
+void openMarket();
+void renderMarket();
+void marketTap(int16_t x, int16_t y);
 void lifeDrawToolsMenu();
 bool lifeToolsTap(int16_t x, int16_t y);
 extern bool walkOpen;
@@ -1445,7 +1450,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || galleryOpen || villageOpen || todayOpen || walkOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
+  if (gameOpen || galleryOpen || villageOpen || todayOpen || walkOpen || marketOpen || kbOpen || sackOpen || memOpen || battleOpen || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1462,7 +1467,7 @@ void onSwipeV(int dir) {
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || kbOpen || clockOpen || memOpen || battleOpen || walkOpen) return;
+  if (gameOpen || kbOpen || clockOpen || memOpen || battleOpen || walkOpen || marketOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar entre las 4 paginas
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
@@ -1523,6 +1528,10 @@ void onTap(int16_t x, int16_t y) {
     walkTap(x, y);
     return;
   }
+  if (marketOpen) {
+    marketTap(x, y);
+    return;
+  }
   if (kbOpen) {
     keyboardTap(x, y);
     return;
@@ -1580,14 +1589,20 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (lifeToolsTap(x, y)) return;  // caja de herramientas y modo pala
-  if (feedMenuUntil) {       // selector de comida (+ donut para la linea de Bumpy)
-    int n = (pet.lovesDonuts() ? 5 : 4) + (pet.sick ? 1 : 0), x0 = CX - n * 33 + 1;
+  if (feedMenuUntil) {       // selector de comida (+ donut para la linea de Bumpy) + Mercado
+    int nf = pet.lovesDonuts() ? 5 : 4, n = nf + 1, x0 = CX - n * 33 + 1;
     if (timeLeft(feedMenuUntil) && y >= 288 && y <= 352 && x >= x0 && x < x0 + n * 66) {
       int item = (x - x0) / 66;
-      if (pet.sick && item == n - 1) {  // medicina: siempre al final
-        pet.giveMedicine();
-        villageToast("Feeling better already!", 2000);
-        sfxPlay(SFX_HEART);
+      if (item == n - 1) {  // la bolsa de monedas: al Mercado
+        feedMenuUntil = 0;
+        openMarket();
+        return;
+      }
+      if (!town.useFood(item)) {  // despensa vacia de eso
+        char m[48];
+        snprintf(m, sizeof(m), "No %ss left - try the Market", FOOD_NAMES[item]);
+        villageToast(m, 2000);
+        sfxPlay(SFX_DENY);
         feedMenuUntil = 0;
         return;
       }
@@ -1930,7 +1945,7 @@ void printT(const char *s) {
 // mientras su "clave" no cambie no se repintan ni se vuelcan por QSPI.
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
-  if (galleryOpen || villageOpen || todayOpen || walkOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
+  if (galleryOpen || villageOpen || todayOpen || walkOpen || marketOpen || gameOpen || sackOpen || memOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -2000,6 +2015,10 @@ bool render() {
   }
   if (walkOpen) {
     renderWalk();
+    return true;
+  }
+  if (marketOpen) {
+    renderMarket();
     return true;
   }
   if (memOpen) {
@@ -2109,7 +2128,7 @@ bool render() {
     if (!timeLeft(feedMenuUntil)) {
       feedMenuUntil = 0;
     } else {
-      int n = (pet.lovesDonuts() ? 5 : 4) + (pet.sick ? 1 : 0), x0 = CX - n * 33 + 1;
+      int nf = pet.lovesDonuts() ? 5 : 4, n = nf + 1, x0 = CX - n * 33 + 1;
       gfx->fillRoundRect(x0, 288, n * 66, 64, 14, UI_WHITE);
       gfx->drawRoundRect(x0, 288, n * 66, 64, 14, inkColor());
       drawMap(SPR_ICON_FOOD, 16, x0 + 9, 296, 3, false);
@@ -2117,11 +2136,21 @@ bool render() {
       drawMap(SPR_ICON_BERRY_G, 16, x0 + 141, 296, 3, false);
       drawMap(SPR_ICON_CANDY, 16, x0 + 207, 296, 3, false);
       if (pet.lovesDonuts()) drawMap(SPR_ICON_DONUT, 16, x0 + 273, 296, 3, false);
-      if (pet.sick) {  // capsula de medicina
-        int mx = x0 + (n - 1) * 66 + 33, my = 320;
-        gfx->fillRoundRect(mx - 22, my - 9, 22, 18, 9, 0xF8A6);
-        gfx->fillRoundRect(mx, my - 9, 22, 18, 9, UI_WHITE);
-        gfx->drawRoundRect(mx - 22, my - 9, 44, 18, 9, UI_INK);
+      for (int k = 0; k < nf; k++) {  // cuantas quedan de cada una
+        char s[4];
+        snprintf(s, sizeof(s), "%u", town.food[k]);
+        int bx = x0 + k * 66 + 54, by = 300;
+        gfx->fillCircle(bx, by, 10, town.food[k] ? 0x5DCD : UI_BAR_BAD);
+        gfx->setTextColor(UI_WHITE);
+        setSize(1);
+        setCur(bx - textW(s, 1) / 2, by - 4);
+        printT(s);
+      }
+      {  // Mercado: bolsita con moneda
+        int mx = x0 + nf * 66 + 33, my = 320;
+        gfx->fillRoundRect(mx - 16, my - 12, 32, 26, 8, C565(0xc8, 0x9a, 0x5c));
+        gfx->fillTriangle(mx - 8, my - 12, mx + 8, my - 12, mx, my - 22, C565(0xc8, 0x9a, 0x5c));
+        drawCoin(mx, my + 1, 7);
       }
     }
   }
@@ -2915,6 +2944,7 @@ static void battleEnd(bool won) {
   if (battleMode == 1) {
     pet.dailyBattleResult(won);
     coinsEarn(won ? CO_DAILY_WIN : CO_DAILY_LOSS, won ? 25 : 8);
+    if (won) town.addFood(random(3), 2);  // premio: un par de bayas
     companionEnergy(EN_GAME, 10);
     eggRewardDaily(won);  // Navidad: a veces cae un huevo (su aviso va despues)
   }

@@ -150,11 +150,21 @@ While **awake**, per minute:
 | FOOD | −2 | |
 | ENE | −1 | −1 extra if overweight (weight > 50 → sluggish) |
 | HYG | −1 | **−4 more per poop** on screen (max 3 poops) |
-| JOY | −1 | **−2 extra** if FOOD < 30, **−2 extra** if HYG < 30 |
+| JOY | −3 | **−2 extra** if FOOD < 30, **−2 extra** if HYG < 30 |
 
 - ~**15 %/min** chance to poop (only if FOOD > 40). Poops tank hygiene fast.
 - **Care slip-up** = letting any stat hit **≤ 10** (30-min cooldown so it counts once).
   Each slip-up **delays evolution by 1 level** and cools the bond.
+
+### Food, coins and the Market
+Food is no longer infinite: every feed uses one item from the **pantry** (count badges on the feed menu).
+You start with 10 red, 3 blue, 3 green berries, 2 candies and 2 donuts.
+
+- **Market** (coin bag at the end of the feed menu): red berry 5, blue/green 8, candy 12, donut 20 coins.
+- **Free food, so it can never starve:** a basket of 6 red + 2 blue/green berries every day (from 7 am);
+  walk presents and adventures sometimes bring berries; a daily battle win gives 2 berries; and if the
+  pantry has no berries and FOOD drops below 25, Nurse El leaves 3 red berries (at most every 4 hours).
+- Coins come from care, need thank-yous, daily battles, walks and the Today goals.
 
 ### Actions
 - 🍎 **Berry** (3 flavors): +25 FOOD. Each species has a **hidden favorite flavor**
