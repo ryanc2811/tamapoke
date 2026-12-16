@@ -199,7 +199,7 @@ While **awake**, per minute:
   together", re-offered in a day). The good ending.
 - 💔 **Run-away** — if you let **all four stats sit at 0 for a full hour**. A single
   act of care cancels it. It **curses the next egg** (forces Common). The sad ending.
-- 👋 **Release** — long-press the creature to let it go on your terms (neutral).
+- 👋 **Release** — long-press the creature to let it go on your terms (neutral). *Love Ball edition: turned off, so stroking and bathing can never trigger it; build with `-DTP_ALLOW_RELEASE=1` to bring it back.*
 
 After any ending, a **new egg** appears.
 
@@ -390,7 +390,7 @@ If one bottoms out it counts as a *slip-up*.
   Progress; swipe between them; tap the name on Profile to rename; on Battle the
   "Train strength" button opens the bag).
 - Swipe down = **set the clock** and pick the **language** + sound on/off.
-- Long press (3 s) on the creature = **release** dialog.
+- Long press (3 s) on the creature = **release** dialog (off in the Love Ball edition, see above).
 
 **Physical PWR button:** short = screen on/off · long (4 s) = full power-off
 (the RTC stays alive, so time passes even while it's off).

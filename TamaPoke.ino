@@ -1407,8 +1407,13 @@ void handleTouch() {
     tXl = x;
     tYl = y;
     lifeTouchMove(x, y);
-    // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
-    if (!holdFired && !swallowGesture && !galleryOpen && !villageOpen && !todayOpen && !walkOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
+    // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar.
+    // Edicion Love Ball: desactivado (sin perdidas permanentes; se saltaba
+    // sin querer al acariciar o bañar). Para volver a activarlo: TP_ALLOW_RELEASE.
+#ifndef TP_ALLOW_RELEASE
+#define TP_ALLOW_RELEASE 0
+#endif
+    if (TP_ALLOW_RELEASE && !holdFired && !swallowGesture && !galleryOpen && !villageOpen && !todayOpen && !walkOpen && !cardOpen && !kbOpen && !clockOpen && !memOpen &&
         !battleOpen && !playMenuUntil && millis() - tStart > 3000 &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) && !lifeStrokingNow() &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
