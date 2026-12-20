@@ -74,14 +74,17 @@ TEST(collection, despedida_va_al_santuario) {
   CHECK_EQ(c.sanctN, (uint8_t)1);
   CHECK_EQ(c.sanct[0].species, (int16_t)4);
   CHECK(c.sanct[0].flags & PR_FOUNDER);
-  // la escapada y la liberacion siguen siendo un adios
+  // la escapada por abandono tampoco se pierde: se queda con Nurse El, sin vinculo
   Pet q;
   hatchedPet(q);
+  q.bond = 80;
   q.onRetire = retireToCol;
   q.startRunaway();
   mockAdvanceMillis(CEREMONY_MS + 10);
   q.update(millis());
-  CHECK_EQ(c.sanctN, (uint8_t)1);
+  CHECK_EQ(c.sanctN, (uint8_t)2);
+  CHECK_EQ(c.sanct[1].bond, (uint8_t)0);
+  CHECK_EQ(q.ranAwaySpecies, (int16_t)4);
   gCol = nullptr;
 }
 

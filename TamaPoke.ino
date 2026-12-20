@@ -871,10 +871,18 @@ void loop() {
   if (evoReady && !wasEvoReady) sfxPlay(SFX_MEDAL);
   wasEvoReady = evoReady;
   // aviso sombrio cuando el bicho esta a punto de escaparse por abandono
-  static bool wasRunReady = false;
-  bool runReady = pet.canRunawayNow();
-  if (runReady && !wasRunReady) sfxPlay(SFX_DENY);
-  wasRunReady = runReady;
+  // 12 h en rojo: se marcha sola con Nurse El (al Santuario, recuperable)
+  if (pet.canRunawayNow()) pet.startRunaway();
+  // nivel perdido por descuido: que se note
+  static uint32_t seenLevelLoss = 0;
+  if (pet.levelLostAt != seenLevelLoss) {
+    seenLevelLoss = pet.levelLostAt;
+    if (seenLevelLoss) {
+      char m[56];
+      snprintf(m, sizeof(m), "%s dropped to Lv.%u - it needs care!", petDisplayNameSafe(), pet.level());
+      villageToast(m, 3500);
+    }
+  }
 
 #if BOARD_AMOLED_175C
   pollPwrButton();  // lock input before handling touch/BOOT in this pass
@@ -1117,7 +1125,7 @@ void handleSerial() {
     }
     Serial.println("DONE");
   } else if (line.startsWith("LVL ")) {
-    pet.ageMinutes = (uint32_t)line.substring(4).toInt() * MINUTES_PER_LEVEL;
+    pet.growth = (uint32_t)line.substring(4).toInt() * MINUTES_PER_LEVEL;
     Serial.println("DONE");
   } else if (line.startsWith("TIME ")) {
     uint32_t e = (uint32_t)line.substring(5).toInt();
@@ -3601,7 +3609,7 @@ void renderCardProgress() {
   printT(lv);
 
   // barra de progreso al siguiente nivel (1 nivel = 60 min de juego)
-  uint8_t into = pet.ageMinutes % MINUTES_PER_LEVEL;
+  uint8_t into = (pet.growth + pet.xpBonus) % MINUTES_PER_LEVEL;
   int bx = 93 + UI_DX, bw = 280, by = 158, bh = 22;
   gfx->fillRoundRect(bx, by, bw, bh, 6, UI_TRACK);
   int fw = (bw - 4) * into / MINUTES_PER_LEVEL;

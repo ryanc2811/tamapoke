@@ -45,10 +45,12 @@
 >
 > **A living pet first.** The game aims for roughly 35% Tamagotchi, 30% Nintendogs, 20% Pokémon, 10% Finch and
 > 5% Animal Crossing.
-> - **Real care, nothing permanent:** needs drop in real time and care mistakes count, like a Tamagotchi, but a
->   Pokémon never runs away, and with the board off its needs stop at 15. Sickness can happen if it's left
->   dirty, and it recovers with medicine (in the food menu while it's poorly) or with good care. **Holiday mode**
->   (Today → More) pauses its needs.
+> - **Real care, real consequences, nothing lost forever:** needs drop in real time and care mistakes count,
+>   like a Tamagotchi. It only levels up while it's awake and looked after; left in the red it **loses levels**
+>   (never below its current form) and, after **12 hours** in the red, it **goes to stay with Nurse El** in the
+>   Sanctuary (safe, but its bond is gone) and you start again from an egg. Sickness comes from dirt or hunger
+>   and is cured with medicine (Clean toolbox) or good care. With the board off its needs stop at 15 and it
+>   doesn't grow. **Holiday mode** (Today → More) pauses needs, growth and neglect.
 > - **Touch petting:** stroke it with your finger. Each Pokémon has a favourite spot (head scratches, cheek rubs
 >   or belly rubs) that it loves more and that you discover. If it's sleepy, it can doze off while you stroke it.
 > - **Cleaning toolbox** (the clean button): **sponge** for a full bath (rub to lather, rub to rinse, then
@@ -138,10 +140,12 @@ test. See **Roadmap**.
 A quick reference to how the game really works (values straight from the code).
 
 ### Time & leveling
-- **1 real minute = 1 in-game minute.** Your Pokémon gains **+1 level every hour**
-  of real time. Leveling is purely time-based — caring well doesn't speed it up,
-  but neglect *delays evolution*.
-- It keeps **aging while powered off** (the RTC runs), catching up to **2 weeks** max.
+- **Levels come from care, not time.** Each awake minute with every need at 40+ is a minute of growth
+  (60 = 1 level); with everything at 20+ it grows at half speed; with any need at 11-19 it doesn't grow;
+  with any need in the red (10 or less) or while sick it **loses** growth (a minute every 3), down to the
+  level it evolved at. Asleep, on holiday or powered off it neither grows nor shrinks.
+- Battles, adventures, thank-yous and other activities add bonus XP on top.
+- Its **age** still runs while powered off (birthdays, farewell), catching up to **2 weeks** max.
 
 ### The four stats (0–100)
 Needs: **FOOD**, **JOY**, **ENE** (energy), **HYG** (hygiene). Start 80 / 80 / 80 / 100.
@@ -440,8 +444,9 @@ witness it), each opening a two-option dialog:
 - **Farewell** (gold button, final form + 3 days): *Say goodbye* (warm farewell,
   rising hearts → new egg) or *Stay together* (keep your companion; re-offered in
   a day). Tension: a maxed-out friend vs. completing the Pokédex.
-- **Runaway** (dark button, total neglect for 1 h): a somber "feels abandoned"
-  ending in the rain — caring for the creature cancels it.
+- **Runaway** (12 h awake with a need in the red): a somber "feels abandoned" ending in the rain. It goes
+  to live with Nurse El in the Sanctuary (bond reset, one friendship level lost) and a common egg arrives.
+  Looking after it properly for a moment (every need 30+) resets the countdown.
 
 ## Sprites: PMD SpriteCollab everywhere
 
@@ -501,8 +506,8 @@ always pays off.
 ## Life cycle, eggs by rarity, languages
 
 The life cycle lasts **3 days** of play. Three endings (all leave a new egg):
-**farewell** (final form + 3 days), **release** (long press), **runaway** (all 4
-bars at zero for 1 h). Each bred species is recorded in the **bred Pokédex**
+**farewell** (final form + 3 days), **release** (long press), **runaway** (12 h
+awake with a need in the red). Each bred species is recorded in the **bred Pokédex**
 (normal and shiny separately).
 
 The egg rolls rarity over the ~79 base forms (47 common / 27 rare / 5 legendary),

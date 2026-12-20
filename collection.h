@@ -35,7 +35,10 @@ struct PetRecord {
   uint16_t palUid = 0;       // su mejor amigo de casa (otro individuo)
   uint8_t palPts = 0;        // amistad con el (0-100)
   uint8_t reserved[2] = { 0 };  // para futuras actualizaciones sin migrar
+  uint32_t growth = 0xFFFFFFFFUL;  // nivel por cuidados (0xFFFFFFFF: registro antiguo, usa la edad)
+  uint32_t growthFloor = 0;
 };
+inline uint32_t recGrowth(const PetRecord &r) { return r.growth == 0xFFFFFFFFUL ? r.ageMinutes : r.growth; }
 enum : uint8_t { PR_SHINY = 1, PR_FOUNDER = 2, PR_BERRY = 4, PR_NEW = 8, PR_HOME = 16 };
 #define HOME_MATES 2   // ademas del compañero, hasta 2 viven en casa
 

@@ -223,9 +223,9 @@ TEST(finch, sin_perdidas_permanentes) {
     p.update(t);
     p.sleeping = false;
   }
-  // como un Tamagotchi las necesidades bajan, pero nunca se escapa
+  // como un Tamagotchi: un dia en rojo y se va con Nurse El (al Santuario, no se pierde)
   CHECK(p.fullness < 50);
-  CHECK(!p.canRunawayNow());
+  CHECK(p.canRunawayNow());
   CHECK(!p.isEgg());
 }
 

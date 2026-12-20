@@ -17,7 +17,7 @@ struct PetRecord;  // collection.h
 #define EVOLVE_ANIM_MS 5200UL              // animacion de evolucion (mas larga = mas epica)
 #define CEREMONY_MS 10000UL                // duracion de la despedida en pantalla
 #define FAREWELL_AGE_MIN (3UL * 24 * 60)   // se despide a los 3 dias de juego (en forma final)
-#define RUNAWAY_TICKS 60                   // se escapa tras 1 h con TODO a cero
+#define RUNAWAY_TICKS (12U * 60)           // 12 h despierta en rojo: se va con Nurse El al Santuario
 
 // milisegundos que faltan hasta `deadline` (0 si ya paso, o si deadline==0:
 // "temporizador inactivo"). Todos los temporizadores del juego (dialogos,
@@ -63,6 +63,12 @@ public:
   bool berryKnown = false;  // ya descubrio su baya favorita
   bool shiny = false;       // variante de color rara (se sortea en el huevo)
   uint32_t ageMinutes = 0;
+  // crecimiento: solo sube despierto y bien cuidado; con descuido BAJA (hasta el
+  // inicio de su forma actual, nunca des-evoluciona). Antes el nivel era la edad.
+  uint32_t growth = 0;
+  uint32_t growthFloor = 0;     // crecimiento al evolucionar (suelo)
+  uint32_t levelLostAt = 0;     // millis del ultimo nivel perdido (aviso en pantalla)
+  int16_t ranAwaySpecies = 0;   // se fue con Nurse El: avisar al volver
   int16_t speciesId = -1;      // numero de Pokedex (1-DEX_COUNT), -1 = huevo
   int16_t prevSpeciesId = -1;  // para la animacion de evolucion
   uint8_t careMistakes = 0;   // descuidos: cada uno retrasa la evolucion 1 nivel
@@ -207,13 +213,14 @@ public:
   bool awaitingStarter() const { return starterPick; }
   void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; save(); }
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
+  void clearRanAway() { ranAwaySpecies = 0; pendingSave = true; }  // aviso ya mostrado
   void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
   // uint16_t, no uint8_t: con MINUTES_PER_LEVEL=60 el nivel son las horas, asi
   // que un uint8_t da la vuelta a 0 en el nivel 256, a los ~10,6 dias. Y eso se
   // alcanza jugando normal, porque "quedaros juntos" permite posponer la
   // despedida indefinidamente. Se topa en 999 en vez de desbordar.
   uint16_t level() const {
-    uint32_t lv = 1 + (ageMinutes + xpBonus) / MINUTES_PER_LEVEL;
+    uint32_t lv = 1 + (growth + xpBonus) / MINUTES_PER_LEVEL;
     return lv > 999 ? 999 : (uint16_t)lv;
   }
   bool isRegistered(int16_t dex) const {
@@ -266,7 +273,7 @@ private:
   uint16_t evoDeclinedLv = 0;   // "mantener forma": no ofrecer evolucion hasta subir de nivel
   uint32_t farDeclinedAge = 0;  // "quedaros juntos": no ofrecer despedida hasta esta edad
   bool starterPick = false;     // primera partida: esperando que el jugador elija inicial
-  uint8_t neglectTicks = 0;
+  uint16_t neglectTicks = 0;
   uint16_t goodTicks = 0;  // racha bien cuidado: forja la DEF
   uint32_t ceremonyUntil = 0;
   uint8_t bondToday = 0;       // tope diario de subida de vinculo

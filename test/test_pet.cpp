@@ -304,11 +304,11 @@ TEST(level, un_nivel_por_hora_de_juego) {
   Pet p;
   makePet(p, 4);
   CHECK_EQ(p.level(), (uint8_t)1);
-  p.ageMinutes = 59;
+  p.growth = 59;
   CHECK_EQ(p.level(), (uint8_t)1);
-  p.ageMinutes = 60;
+  p.growth = 60;
   CHECK_EQ(p.level(), (uint8_t)2);
-  p.ageMinutes = 24 * 60;
+  p.growth = 24 * 60;
   CHECK_EQ(p.level(), (uint8_t)25);
 }
 
@@ -316,10 +316,10 @@ TEST(level, un_nivel_por_hora_de_juego) {
 TEST(level, no_desborda_con_mascotas_longevas) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 254 * 60;
+  p.growth = 254 * 60;
   uint8_t before = p.level();
   CHECK_EQ(before, (uint8_t)255);
-  p.ageMinutes = 255 * 60;  // nivel 256 -> deberia seguir subiendo (o saturar)
+  p.growth = 255 * 60;  // nivel 256 -> deberia seguir subiendo (o saturar)
   CHECK_MSG(p.level() >= before, "el nivel nunca deberia bajar al envejecer");
 }
 
@@ -327,9 +327,9 @@ TEST(level, no_desborda_con_mascotas_longevas) {
 TEST(evolve, requiere_nivel_y_buen_cuidado) {
   Pet p;
   makePet(p, 4);  // CHARMANDER evoluciona a nivel 16
-  p.ageMinutes = 14 * 60;  // nivel 15
+  p.growth = 14 * 60;  // nivel 15
   CHECK(!p.canEvolveNow());
-  p.ageMinutes = 15 * 60;  // nivel 16
+  p.growth = 15 * 60;  // nivel 16
   CHECK(p.canEvolveNow());
   p.fullness = 39;  // una barra por debajo de 40 lo bloquea
   CHECK(!p.canEvolveNow());
@@ -340,10 +340,10 @@ TEST(evolve, requiere_nivel_y_buen_cuidado) {
 TEST(evolve, cada_descuido_retrasa_un_nivel) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 15 * 60;  // nivel 16
+  p.growth = 15 * 60;  // nivel 16
   p.careMistakes = 1;
   CHECK(!p.canEvolveNow());
-  p.ageMinutes = 16 * 60;  // nivel 17
+  p.growth = 16 * 60;  // nivel 17
   CHECK(p.canEvolveNow());
 }
 
@@ -352,14 +352,14 @@ TEST(evolve, muchos_descuidos_no_adelantan_la_evolucion) {
   Pet p;
   makePet(p, 4);       // CHARMANDER: evoluciona a nivel 16
   p.careMistakes = 250;  // 250 descuidos: deberia estar lejisimos de evolucionar
-  p.ageMinutes = 9 * 60;  // nivel 10
+  p.growth = 9 * 60;  // nivel 10
   CHECK_MSG(!p.canEvolveNow(), "con 250 descuidos no puede evolucionar a nivel 10");
 }
 
 TEST(evolve, no_evoluciona_dormido_ni_de_huevo_ni_en_ceremonia) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 20 * 60;
+  p.growth = 20 * 60;
   CHECK(p.canEvolveNow());
   p.toggleLight();
   CHECK(!p.canEvolveNow());
@@ -376,7 +376,7 @@ TEST(evolve, no_evoluciona_dormido_ni_de_huevo_ni_en_ceremonia) {
 TEST(evolve, transforma_registra_y_anima) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 20 * 60;
+  p.growth = 20 * 60;
   p.evolve();
   CHECK_EQ(p.speciesId, (int16_t)5);
   CHECK_EQ(p.prevSpeciesId, (int16_t)4);
@@ -390,7 +390,7 @@ TEST(evolve, transforma_registra_y_anima) {
 TEST(evolve, forma_final_no_evoluciona) {
   Pet p;
   makePet(p, 6);  // CHARIZARD
-  p.ageMinutes = 200 * 60;
+  p.growth = 200 * 60;
   CHECK(!p.canEvolveNow());
   p.evolve();
   CHECK_EQ(p.speciesId, (int16_t)6);
@@ -401,7 +401,7 @@ TEST(evolve, eevee_se_ramifica_en_sus_cinco_evoluciones) {
     randomSeed(seed);
     Pet p;
     makePet(p, DEX_EEVEE);
-    p.ageMinutes = 40 * 60;
+    p.growth = 40 * 60;
     CHECK(p.canEvolveNow());
     p.evolve();
     bool ok = (p.speciesId >= 134 && p.speciesId <= 136) || p.speciesId == 196 || p.speciesId == 197;
@@ -413,12 +413,12 @@ TEST(evolve, eevee_se_ramifica_en_sus_cinco_evoluciones) {
 TEST(evolve, boton_de_evolucion_se_pospone_al_declinar) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 15 * 60;  // nivel 16
+  p.growth = 15 * 60;  // nivel 16
   CHECK(p.wantEvolveButton());
   p.declineEvolve();
   CHECK_MSG(!p.wantEvolveButton(), "'mantener forma' quita el boton");
   CHECK_MSG(p.canEvolveNow(), "pero la evolucion sigue disponible");
-  p.ageMinutes = 16 * 60;  // sube de nivel: se re-ofrece
+  p.growth = 16 * 60;  // sube de nivel: se re-ofrece
   CHECK(p.wantEvolveButton());
 }
 
@@ -428,11 +428,11 @@ TEST(stats, formula_base_por_genes_mas_nivel_y_entreno) {
   makePet(p, 4);  // CHARMANDER: atk 52, def 43, spe 65
   p.geneAtk = p.geneDef = p.geneSpe = 100;
   p.trAtk = p.trDef = p.trSpe = 0;
-  p.ageMinutes = 0;  // nivel 1
+  p.growth = 0;  // nivel 1
   CHECK_EQ(p.atkStat(), (uint16_t)(52 + 1));
   CHECK_EQ(p.defStat(), (uint16_t)(43 + 1));
   CHECK_EQ(p.speStat(), (uint16_t)(65 + 1));
-  p.ageMinutes = 9 * 60;  // nivel 10
+  p.growth = 9 * 60;  // nivel 10
   p.trAtk = 20;
   CHECK_EQ(p.atkStat(), (uint16_t)(52 + 10 + 20));
   p.geneAtk = 110;
@@ -745,7 +745,7 @@ TEST(medals, nivel_10_da_medalla) {
   Pet p;
   makePet(p, 4);
   CHECK(!p.hasMedal(MED_LV10));
-  p.ageMinutes = 9 * 60 - 1;
+  p.growth = 9 * 60;
   advance(p, 1);
   CHECK(p.hasMedal(MED_LV10));
   CHECK(p.showMedal());
@@ -756,7 +756,7 @@ TEST(medals, en_forma_llega_al_nivel_5) {
   Pet p;
   makePet(p, 4);
   p.weight = 0;
-  p.ageMinutes = 4 * 60 - 1;
+  p.growth = 4 * 60;
   advance(p, 1);
   CHECK(p.hasMedal(MED_FIT));
   CHECK_EQ(p.totalMedals, (uint16_t)1);
@@ -764,7 +764,7 @@ TEST(medals, en_forma_llega_al_nivel_5) {
   Pet q;
   makePet(q, 4);
   q.careMistakes = 1;   // un descuido la deja fuera
-  q.ageMinutes = 4 * 60 - 1;
+  q.growth = 4 * 60;
   advance(q, 1);
   CHECK(!q.hasMedal(MED_FIT));
 }
@@ -773,7 +773,7 @@ TEST(medals, cada_medalla_nueva_suma_al_total) {
   Pet p;
   makePet(p, 4);
   p.weight = 0;
-  p.ageMinutes = 9 * 60 - 1;
+  p.growth = 9 * 60;
   advance(p, 1);  // cruza nivel 10: MED_LV10 + MED_FIT de golpe
   CHECK(p.hasMedal(MED_LV10));
   CHECK(p.hasMedal(MED_FIT));
@@ -855,7 +855,10 @@ TEST(ceremony, un_solo_cuidado_salva_del_abandono) {
   CHECK(p.canRunawayNow());
   p.feedBerry(0);
   advance(p, 1);
-  CHECK_MSG(!p.canRunawayNow(), "comer resetea el contador de abandono");
+  CHECK_MSG(p.canRunawayNow(), "una baya sola no basta: sigue en rojo");
+  setStats(p, 60, 60, 60, 60);
+  advance(p, 1);
+  CHECK_MSG(!p.canRunawayNow(), "bien cuidada un momento: resetea el abandono");
 }
 
 TEST(ceremony, durante_la_ceremonia_no_se_puede_interactuar) {
@@ -1024,4 +1027,63 @@ TEST(save, el_autoguardado_se_marca_y_se_vuelca) {
   CHECK_MSG(p.savePending(), "cada 5 ticks queda un guardado pendiente");
   p.flushSave();
   CHECK(!p.savePending());
+}
+
+// ---------------------------------------------------------------- crecimiento
+// El nivel ya no es la edad: solo crece despierta y bien cuidada; con descuido baja
+TEST(growth, sin_cuidados_no_sube_de_nivel) {
+  Pet p;
+  makePet(p, 4);
+  setStats(p, 15, 15, 15, 15);
+  uint16_t lv = p.level();
+  for (int i = 0; i < 300; i++) {
+    advance(p, 1);
+    p.fullness = p.joy = p.energy = p.hygiene = 15;  // amarillo: ni sube ni baja
+  }
+  CHECK_EQ(p.level(), lv);
+}
+
+TEST(growth, bien_cuidada_sube_un_nivel_por_hora) {
+  Pet p;
+  makePet(p, 4);
+  uint16_t lv = p.level();
+  for (int i = 0; i < 60; i++) {
+    setStats(p, 90, 90, 90, 90);
+    advance(p, 1);
+  }
+  CHECK_EQ(p.level(), (uint16_t)(lv + 1));
+}
+
+TEST(growth, en_rojo_pierde_niveles_pero_no_su_forma) {
+  Pet p;
+  makePet(p, 4);
+  p.growth = 20 * 60;  // nivel 21
+  p.growthFloor = 18 * 60;  // evoluciono al 19
+  for (int i = 0; i < 6 * 60; i++) {
+    setStats(p, 5, 5, 5, 5);
+    advance(p, 1);
+  }
+  CHECK(p.level() < 21);
+  CHECK_EQ(p.growth, (uint32_t)(18 * 60));  // nunca por debajo del suelo
+  CHECK(p.levelLostAt != 0);
+}
+
+TEST(growth, durmiendo_y_apagada_no_crece) {
+  Pet p;
+  makePet(p, 4);
+  setStats(p, 90, 90, 90, 90);
+  p.sleeping = true;
+  uint32_t g = p.growth;
+  advance(p, 120);
+  CHECK_EQ(p.growth, g);
+}
+
+TEST(growth, evolucionar_fija_el_suelo) {
+  Pet p;
+  makePet(p, 4);  // Charmander, evoluciona al 16
+  setStats(p, 90, 90, 90, 90);
+  p.growth = 15 * 60;
+  p.evolve();
+  CHECK_EQ(p.speciesId, (int16_t)5);
+  CHECK_EQ(p.growthFloor, (uint32_t)(15 * 60));
 }

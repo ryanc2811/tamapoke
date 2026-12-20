@@ -517,7 +517,7 @@ static void renderSanctDetail() {
   fillBackdrop(UI_BG_DAY);
   drawFitTitle(head, 40, DEX_TBL[r.species].accent);
   char l[48];
-  uint32_t lv = 1 + (r.ageMinutes + r.xpBonus) / MINUTES_PER_LEVEL;
+  uint32_t lv = 1 + (recGrowth(r) + r.xpBonus) / MINUTES_PER_LEVEL;
   if (r.nick[0]) snprintf(l, sizeof(l), "%s  Lv.%lu", dexName(r.species), (unsigned long)lv);
   else snprintf(l, sizeof(l), "Lv.%lu  %s", (unsigned long)lv, traitName(r.trait));
   printCenteredFit(l, 80, 340, UI_INK);

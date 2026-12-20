@@ -41,6 +41,8 @@ void Pet::newEgg() {
   hygiene = 100;
   poops = 0;
   ageMinutes = 0;
+  growth = 0;
+  growthFloor = 0;
   careMistakes = 0;
   mistakeCooldown = 0;
   sleeping = false;
@@ -118,6 +120,17 @@ void Pet::update(uint32_t nowMs) {
       toRecord(r);
       onRetire(r);
     }
+    // escapada por abandono: tampoco se pierde, se queda con Nurse El en el
+    // Santuario, pero el vinculo y la amistad se resienten
+    if (ceremony == CER_RUNAWAY && onRetire && speciesId >= 1) {
+      PetRecord r;
+      toRecord(r);
+      r.bond = 0;
+      r.palPts = 0;
+      if (r.friendLv) r.friendLv--;
+      ranAwaySpecies = speciesId;
+      onRetire(r);
+    }
     newEgg();
     return;
   }
@@ -173,8 +186,6 @@ void Pet::tick() {
     return;
   }
 
-  if (ageMinutes % MINUTES_PER_LEVEL == 0) sfxPlay(SFX_LEVEL);  // subio de nivel (despierto)
-
   // vacaciones: las necesidades no bajan (vuelve como la dejaste)
   if (holiday) {
     if (++ticksSinceSave >= 5) pendingSave = true;
@@ -209,7 +220,7 @@ void Pet::tick() {
 
   // enfermedad: rara, por suciedad o caca acumulada; nunca es mortal. Se cura
   // con la medicina, o sola si vuelve a estar bien cuidada un rato.
-  if (!sick && (hygiene <= 15 || poops >= 3) && random(240) == 0) {
+  if (!sick && (hygiene <= 15 || poops >= 3 || fullness <= 10) && random(240) == 0) {
     sick = true;
     pendingSave = true;
   } else if (sick && hygiene >= 80 && fullness >= 60 && random(180) == 0) {
@@ -230,12 +241,32 @@ void Pet::tick() {
 
   checkMedals();  // la evolucion la dispara el usuario (canEvolveNow + tap), no el tick
 
-  // abandono total: con TODO a cero durante una hora queda lista para escaparse;
-  // NO se va sola, la dispara el usuario con el boton (final triste, lo presencia)
-  if (!gentle && fullness == 0 && joy == 0 && energy == 0 && hygiene == 0) {
+  // crecimiento por cuidados (el nivel ya no es la edad):
+  //  todo >= 40: +1/min · todo >= 20: +1 cada 2 min · algo en 11-19: nada
+  //  algo en rojo (<=10) o enferma: pierde 1 cada 3 min (sin bajar de su forma)
+  uint16_t lvBefore = level();
+  uint8_t low = lowestStat();
+  if (sick || low <= 10) {
+    if (ageMinutes % 3 == 0 && growth > growthFloor) growth--;
+  } else if (low >= 40) {
+    growth++;
+  } else if (low >= 20 && (ageMinutes & 1)) {
+    growth++;
+  }
+  uint16_t lvAfter = level();
+  if (lvAfter > lvBefore) sfxPlay(SFX_LEVEL);
+  else if (lvAfter < lvBefore) {
+    levelLostAt = millis();
+    sfxPlay(SFX_DENY);
+    pendingSave = true;
+  }
+
+  // abandono: 12 h despierta con algo en rojo y se va a vivir con Nurse El
+  // (al Santuario, a salvo; se la puede recuperar). Un rato bien cuidada la salva.
+  if (low <= 10) {
     if (neglectTicks < RUNAWAY_TICKS) neglectTicks++;
-  } else {
-    neglectTicks = 0;  // un solo cuidado la salva
+  } else if (low >= 30) {
+    neglectTicks = 0;
   }
 
   // ciclo completo (forma final + 7 dias): la despedida NO salta sola; queda
@@ -417,7 +448,7 @@ bool Pet::canFarewellNow() const {
 // abandono total durante 1h: lista para escaparse. La dispara el usuario con el
 // boton (final triste); cuidarla un solo tick la salva (neglectTicks se resetea)
 bool Pet::canRunawayNow() const {
-  return !isEgg() && !sleeping && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS;
+  return !isEgg() && !sleeping && !holiday && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS;
 }
 
 void Pet::startFarewell() {
@@ -505,6 +536,7 @@ void Pet::evolve() {
     next = n > 0 ? opts[random(n)] : branch[random(nb)];
   }
   speciesId = next;
+  growthFloor = growth;  // el descuido ya no puede bajarla de este nivel
   registerSpecies(speciesId);
   sfxPlay(SFX_EVOLVE);
   evolveUntil = millis() + EVOLVE_ANIM_MS;
@@ -750,6 +782,9 @@ void Pet::save() {
   prefs.putBool("stpk", starterPick);
   prefs.putBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
   prefs.putUInt("age", ageMinutes);
+  prefs.putUInt("grw", growth);
+  prefs.putUInt("gfl", growthFloor);
+  prefs.putShort("ran", ranAwaySpecies);
   prefs.putShort("dexn", speciesId);
   prefs.putShort("eggT2", eggTarget);
   prefs.putUChar("crack", eggTaps);
@@ -819,6 +854,9 @@ void Pet::load() {
   starterPick = prefs.getBool("stpk", false);
   prefs.getBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
   ageMinutes = prefs.getUInt("age", 0);
+  growth = prefs.getUInt("grw", ageMinutes);  // partidas antiguas: el nivel que tenian
+  growthFloor = prefs.getUInt("gfl", 0);
+  ranAwaySpecies = prefs.getShort("ran", 0);
   if (prefs.isKey("dexn")) {
     speciesId = prefs.getShort("dexn", -1);
     eggTarget = prefs.getShort("eggT2", 4);
@@ -897,6 +935,8 @@ void Pet::toRecord(PetRecord &r) const {
   r.medals = medals;
   r.petBestWave = petBestWave;
   r.ageMinutes = ageMinutes;
+  r.growth = growth;
+  r.growthFloor = growthFloor;
   r.xpBonus = xpBonus;
   r.bornDay = bornDay;
   r.uid = uid;
@@ -937,6 +977,8 @@ void Pet::fromRecord(const PetRecord &r) {
   newMedal = 0;
   petBestWave = r.petBestWave;
   ageMinutes = r.ageMinutes;
+  growth = recGrowth(r);
+  growthFloor = r.growth == 0xFFFFFFFFUL ? 0 : r.growthFloor;
   xpBonus = r.xpBonus;
   bornDay = r.bornDay;
   uid = r.uid;
