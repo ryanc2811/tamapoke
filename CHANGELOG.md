@@ -11,11 +11,11 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 ### Changed (care has consequences)
 
 - Levels now come from care, not from time: it only grows while awake and looked after (full speed with
-  every need at 40+, half speed at 20+), and it loses levels while a need is in the red or it's sick
-  (never below the level it evolved at). Old saves keep their level.
+  every need at 40+, half speed at 20+); with a need low or while sick it stops growing. Levels are never lost.
+  Old saves keep their level.
 - Twelve hours in the red and it goes to stay with Nurse El in the Sanctuary (bond reset) and a new egg
   arrives. A notice explains what happened. Holiday mode pauses all of this.
-- Hunger can now make it sick too. A toast warns when it drops a level.
+- Hunger can now make it sick too.
 
 ### Added (shop, garden, weather and contests)
 

@@ -873,16 +873,6 @@ void loop() {
   // aviso sombrio cuando el bicho esta a punto de escaparse por abandono
   // 12 h en rojo: se marcha sola con Nurse El (al Santuario, recuperable)
   if (pet.canRunawayNow()) pet.startRunaway();
-  // nivel perdido por descuido: que se note
-  static uint32_t seenLevelLoss = 0;
-  if (pet.levelLostAt != seenLevelLoss) {
-    seenLevelLoss = pet.levelLostAt;
-    if (seenLevelLoss) {
-      char m[56];
-      snprintf(m, sizeof(m), "%s dropped to Lv.%u - it needs care!", petDisplayNameSafe(), pet.level());
-      villageToast(m, 3500);
-    }
-  }
 
 #if BOARD_AMOLED_175C
   pollPwrButton();  // lock input before handling touch/BOOT in this pass

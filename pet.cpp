@@ -243,23 +243,17 @@ void Pet::tick() {
 
   // crecimiento por cuidados (el nivel ya no es la edad):
   //  todo >= 40: +1/min · todo >= 20: +1 cada 2 min · algo en 11-19: nada
-  //  algo en rojo (<=10) o enferma: pierde 1 cada 3 min (sin bajar de su forma)
+  //  algo en rojo (<=10) o enferma: no crece (nunca pierde niveles)
   uint16_t lvBefore = level();
   uint8_t low = lowestStat();
   if (sick || low <= 10) {
-    if (ageMinutes % 3 == 0 && growth > growthFloor) growth--;
+    // parada: la consecuencia del descuido es la escapada, no perder lo ganado
   } else if (low >= 40) {
     growth++;
   } else if (low >= 20 && (ageMinutes & 1)) {
     growth++;
   }
-  uint16_t lvAfter = level();
-  if (lvAfter > lvBefore) sfxPlay(SFX_LEVEL);
-  else if (lvAfter < lvBefore) {
-    levelLostAt = millis();
-    sfxPlay(SFX_DENY);
-    pendingSave = true;
-  }
+  if (level() > lvBefore) sfxPlay(SFX_LEVEL);
 
   // abandono: 12 h despierta con algo en rojo y se va a vivir con Nurse El
   // (al Santuario, a salvo; se la puede recuperar). Un rato bien cuidada la salva.

@@ -63,11 +63,10 @@ public:
   bool berryKnown = false;  // ya descubrio su baya favorita
   bool shiny = false;       // variante de color rara (se sortea en el huevo)
   uint32_t ageMinutes = 0;
-  // crecimiento: solo sube despierto y bien cuidado; con descuido BAJA (hasta el
-  // inicio de su forma actual, nunca des-evoluciona). Antes el nivel era la edad.
+  // crecimiento: solo sube despierto y bien cuidado; con descuido se para (nunca
+  // baja). Antes el nivel era la edad.
   uint32_t growth = 0;
   uint32_t growthFloor = 0;     // crecimiento al evolucionar (suelo)
-  uint32_t levelLostAt = 0;     // millis del ultimo nivel perdido (aviso en pantalla)
   int16_t ranAwaySpecies = 0;   // se fue con Nurse El: avisar al volver
   int16_t speciesId = -1;      // numero de Pokedex (1-DEX_COUNT), -1 = huevo
   int16_t prevSpeciesId = -1;  // para la animacion de evolucion

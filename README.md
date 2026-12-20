@@ -46,8 +46,7 @@
 > **A living pet first.** The game aims for roughly 35% Tamagotchi, 30% Nintendogs, 20% Pokémon, 10% Finch and
 > 5% Animal Crossing.
 > - **Real care, real consequences, nothing lost forever:** needs drop in real time and care mistakes count,
->   like a Tamagotchi. It only levels up while it's awake and looked after; left in the red it **loses levels**
->   (never below its current form) and, after **12 hours** in the red, it **goes to stay with Nurse El** in the
+>   like a Tamagotchi. It only levels up while it's awake and looked after (it never loses levels) and, after **12 hours** in the red, it **goes to stay with Nurse El** in the
 >   Sanctuary (safe, but its bond is gone) and you start again from an egg. Sickness comes from dirt or hunger
 >   and is cured with medicine (Clean toolbox) or good care. With the board off its needs stop at 15 and it
 >   doesn't grow. **Holiday mode** (Today → More) pauses needs, growth and neglect.
@@ -141,9 +140,8 @@ A quick reference to how the game really works (values straight from the code).
 
 ### Time & leveling
 - **Levels come from care, not time.** Each awake minute with every need at 40+ is a minute of growth
-  (60 = 1 level); with everything at 20+ it grows at half speed; with any need at 11-19 it doesn't grow;
-  with any need in the red (10 or less) or while sick it **loses** growth (a minute every 3), down to the
-  level it evolved at. Asleep, on holiday or powered off it neither grows nor shrinks.
+  (60 = 1 level); with everything at 20+ it grows at half speed; with any need at 19 or less, or
+  while sick, it doesn't grow. Levels are never lost. Asleep, on holiday or powered off it doesn't grow.
 - Battles, adventures, thank-yous and other activities add bonus XP on top.
 - Its **age** still runs while powered off (birthdays, farewell), catching up to **2 weeks** max.
 

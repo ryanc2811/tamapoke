@@ -1054,18 +1054,16 @@ TEST(growth, bien_cuidada_sube_un_nivel_por_hora) {
   CHECK_EQ(p.level(), (uint16_t)(lv + 1));
 }
 
-TEST(growth, en_rojo_pierde_niveles_pero_no_su_forma) {
+TEST(growth, en_rojo_no_crece_pero_no_pierde_niveles) {
   Pet p;
   makePet(p, 4);
   p.growth = 20 * 60;  // nivel 21
-  p.growthFloor = 18 * 60;  // evoluciono al 19
   for (int i = 0; i < 6 * 60; i++) {
     setStats(p, 5, 5, 5, 5);
     advance(p, 1);
   }
-  CHECK(p.level() < 21);
-  CHECK_EQ(p.growth, (uint32_t)(18 * 60));  // nunca por debajo del suelo
-  CHECK(p.levelLostAt != 0);
+  CHECK_EQ(p.growth, (uint32_t)(20 * 60));
+  CHECK_EQ(p.level(), (uint16_t)21);
 }
 
 TEST(growth, durmiendo_y_apagada_no_crece) {
