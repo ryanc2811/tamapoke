@@ -172,6 +172,8 @@ void Pet::tick() {
   // El peso aun se quema; la racha de buen cuidado (goodTicks) queda en pausa.
   if (sleeping) {
     energy = clamp100(energy + 6);
+    // el abandono sigue contando dormida (5 dias de reloj, no solo despierta)
+    if (lowestStat() <= 10 && neglectTicks < RUNAWAY_TICKS) neglectTicks++;
     if (napping && energy >= 100) {  // siesta terminada: vuelve contigo
       sleeping = napping = false;
       pendingSave = true;
@@ -265,7 +267,7 @@ void Pet::tick() {
   }
   if (level() > lvBefore) sfxPlay(SFX_LEVEL);
 
-  // abandono: 12 h despierta con algo en rojo y se va a vivir con Nurse El
+  // abandono: 5 dias con algo en rojo y se va a vivir con Nurse El
   // (al Santuario, a salvo; se la puede recuperar). Un rato bien cuidada la salva.
   if (low <= 10) {
     if (neglectTicks < RUNAWAY_TICKS) neglectTicks++;
@@ -803,6 +805,7 @@ void Pet::save() {
   prefs.putUChar("mist", careMistakes);
   prefs.putBool("sleep", sleeping);
   prefs.putBool("nap", napping);
+  prefs.putUShort("ngl", neglectTicks);
   prefs.putUChar("lend", lastEnd);
   if (lastSeenEpoch) prefs.putUInt("seen", lastSeenEpoch);
   prefs.putBytes("dexreg", dexReg, sizeof(dexReg));
@@ -885,6 +888,7 @@ void Pet::load() {
   careMistakes = prefs.getUChar("mist", 0);
   sleeping = prefs.getBool("sleep", false);
   napping = prefs.getBool("nap", false);
+  neglectTicks = prefs.getUShort("ngl", 0);
   lastEnd = prefs.getUChar("lend", CER_NONE);
   prefs.getBytes("dexreg", dexReg, sizeof(dexReg));
   streak = prefs.getUShort("strk", 0);

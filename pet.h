@@ -17,7 +17,7 @@ struct PetRecord;  // collection.h
 #define EVOLVE_ANIM_MS 5200UL              // animacion de evolucion (mas larga = mas epica)
 #define CEREMONY_MS 10000UL                // duracion de la despedida en pantalla
 #define FAREWELL_AGE_MIN (3UL * 24 * 60)   // se despide a los 3 dias de juego (en forma final)
-#define RUNAWAY_TICKS (12U * 60)           // 12 h despierta en rojo: se va con Nurse El al Santuario
+#define RUNAWAY_TICKS (5U * 24 * 60)       // 5 dias encendida en rojo: se va con Nurse El al Santuario
 
 // milisegundos que faltan hasta `deadline` (0 si ya paso, o si deadline==0:
 // "temporizador inactivo"). Todos los temporizadores del juego (dialogos,

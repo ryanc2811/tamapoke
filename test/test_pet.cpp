@@ -1106,3 +1106,17 @@ TEST(growth, agotada_se_echa_una_siesta_y_despierta_sola) {
   advance(p, 60);
   CHECK(p.sleeping);
 }
+
+TEST(ceremony, no_se_va_antes_de_cinco_dias) {
+  Pet p;
+  makePet(p, 4);
+  uint32_t t = millis();
+  for (int i = 0; i < 4 * 24 * 60; i++) {  // 4 dias en rojo
+    t += 60000;
+    mockSetMillis(t);
+    setStats(p, 0, 0, p.energy, 0);
+    p.update(t);
+  }
+  CHECK(!p.canRunawayNow());
+  CHECK(!p.isEgg());
+}

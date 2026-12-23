@@ -217,13 +217,13 @@ TEST(finch, sin_perdidas_permanentes) {
   freshPet(p);
   p.gentle = true;
   uint32_t t = millis();
-  for (int i = 0; i < 24 * 60; i++) {  // un dia entero sin cuidarla
+  for (int i = 0; i < 5 * 24 * 60 + 120; i++) {  // cinco dias (y algo) sin cuidarla
     t += 60000;
     mockSetMillis(t);
     p.update(t);
     p.sleeping = false;
   }
-  // como un Tamagotchi: un dia en rojo y se va con Nurse El (al Santuario, no se pierde)
+  // como un Tamagotchi: 5 dias en rojo y se va con Nurse El (al Santuario, no se pierde)
   CHECK(p.fullness < 50);
   CHECK(p.canRunawayNow());
   CHECK(!p.isEgg());

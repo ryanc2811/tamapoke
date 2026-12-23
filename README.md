@@ -46,7 +46,7 @@
 > **A living pet first.** The game aims for roughly 35% Tamagotchi, 30% Nintendogs, 20% Pokémon, 10% Finch and
 > 5% Animal Crossing.
 > - **Real care, real consequences, nothing lost forever:** needs drop in real time and care mistakes count,
->   like a Tamagotchi. It only levels up while it's awake and looked after (it never loses levels) and, after **12 hours** in the red, it **goes to stay with Nurse El** in the
+>   like a Tamagotchi. It only levels up while it's awake and looked after (it never loses levels) and, after **5 days** in the red, it **goes to stay with Nurse El** in the
 >   Sanctuary (safe, but its bond is gone) and you start again from an egg. Sickness comes from dirt or hunger
 >   and is cured with medicine (Clean toolbox) or good care. With the board off its needs stop at 15 and it
 >   doesn't grow. **Holiday mode** (Today → More) pauses needs, growth and neglect.
@@ -442,7 +442,7 @@ witness it), each opening a two-option dialog:
 - **Farewell** (gold button, final form + 3 days): *Say goodbye* (warm farewell,
   rising hearts → new egg) or *Stay together* (keep your companion; re-offered in
   a day). Tension: a maxed-out friend vs. completing the Pokédex.
-- **Runaway** (12 h awake with a need in the red): a somber "feels abandoned" ending in the rain. It goes
+- **Runaway** (5 days with a need in the red): a somber "feels abandoned" ending in the rain. It goes
   to live with Nurse El in the Sanctuary (bond reset, one friendship level lost) and a common egg arrives.
   Looking after it properly for a moment (every need 30+) resets the countdown.
 
@@ -504,7 +504,7 @@ always pays off.
 ## Life cycle, eggs by rarity, languages
 
 The life cycle lasts **3 days** of play. Three endings (all leave a new egg):
-**farewell** (final form + 3 days), **release** (long press), **runaway** (12 h
+**farewell** (final form + 3 days), **release** (long press), **runaway** (5 days
 awake with a need in the red). Each bred species is recorded in the **bred Pokédex**
 (normal and shiny separately).
 
