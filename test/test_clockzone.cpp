@@ -73,7 +73,7 @@ TEST(ClockZone, DailyBoundaryIsActiveZoneMidnight) {
 }
 TEST(ClockZone, RepeatedResyncDoesNotReplayLiveAge) {
   unsetZone();
-  Pet p; p.begin(); p.chooseStarter(4);
+  Pet p; p.begin(); p.chooseStarter(4); p.eggTap(); p.eggTap(); p.eggTap();  // nacida: los huevos no avanzan apagados
   uint32_t e = clockCivilEpoch(2026, 11, 10, 12, 0, 0);
   p.setClock(e);
   uint32_t age = p.ageMinutes;

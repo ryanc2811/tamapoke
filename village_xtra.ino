@@ -613,3 +613,35 @@ void contestTap(int16_t x, int16_t y) {
 
 // el hub necesita refrescar mientras se actua (barra en movimiento)
 bool contestAnimating() { return villageScr == VS_CONTEST && ctState == 1; }
+
+// ---------- se fue con Nurse El: nota que espera a que la leas ----------
+// La escapada ocurre sin nadie mirando (pantalla apagada), asi que la nota se
+// queda en la pantalla principal hasta tocarla: nunca se pierde el aviso.
+void drawAwayCard() {
+  if (!pet.ranAwaySpecies) return;
+  gfx->fillRoundRect(CX - 170, 96, 340, 236, 18, UI_WHITE);
+  gfx->drawRoundRect(CX - 170, 96, 340, 236, 18, VL_PINK);
+  gfx->drawRoundRect(CX - 169, 97, 338, 234, 17, VL_PINK);
+  drawEnvelope(CX - 22, 108, 44, 28, VL_PINK);
+  printCenteredFit("While you were away...", 152, 300, VL_PINK);
+  char m[220];
+  snprintf(m, sizeof(m),
+           "%s felt so lonely and hungry that it went to stay with Nurse El. It's safe in the "
+           "Sanctuary - you can visit it there. Here's a new egg to look after.",
+           dexName(pet.ranAwaySpecies));
+  drawCenteredWrap(m, 180, 300, 20, 1, UI_INK);
+  gfx->fillRoundRect(CX - 70, 286, 140, 34, 14, VL_PINK);
+  gfx->setTextColor(UI_WHITE);
+  setSize(2);
+  setCur(centerX("OK", 2), 296);
+  printT("OK");
+}
+
+bool awayCardTap(int16_t x, int16_t y) {
+  if (!pet.ranAwaySpecies) return false;
+  if (y >= 280 && y <= 326 && abs(x - CX) < 80) {
+    pet.clearRanAway();
+    sfxPlay(SFX_TAP);
+  }
+  return true;  // la tarjeta tapa todo lo demas hasta cerrarla
+}

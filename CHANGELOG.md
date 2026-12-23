@@ -8,6 +8,15 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ## [Unreleased]
 
+### Fixed / changed
+
+- Eggs never hatch on their own any more: they wait for you to tap them, so you always see the hatching,
+  and the new Pokémon starts with full needs.
+- If your Pokémon went to stay with Nurse El while you were away, a note now stays on screen until you
+  tap OK, instead of a toast you'd miss.
+- When its energy runs out it takes a nap by itself and wakes up on its own once rested (if you put it
+  to bed yourself, it sleeps until you wake it).
+
 ### Changed (care has consequences)
 
 - Levels now come from care, not from time: it only grows while awake and looked after (full speed with

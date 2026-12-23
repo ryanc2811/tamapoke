@@ -54,6 +54,8 @@ TEST(egg, no_eclosiona_mientras_se_elige_inicial) {
   p.chooseStarter(7);
   CHECK(!p.awaitingStarter());
   advance(p, 3);
+  CHECK(p.isEgg());  // ya no eclosiona sola
+  p.eggTap(); p.eggTap(); p.eggTap();
   CHECK(!p.isEgg());
   CHECK_EQ(p.speciesId, (int16_t)7);
 }
@@ -81,14 +83,14 @@ TEST(egg, bumpy_evoluciona_en_su_linea) {
 }
 #endif
 
-TEST(egg, eclosiona_sola_a_los_3_minutos) {
+TEST(egg, nunca_eclosiona_sola_espera_tus_toques) {
   mockNvsReset();
   Pet p;
   p.begin();
   p.chooseStarter(1);
-  advance(p, 2);
+  advance(p, 24 * 60);
   CHECK(p.isEgg());
-  advance(p, 1);
+  p.eggTap(); p.eggTap(); p.eggTap();
   CHECK(!p.isEgg());
   CHECK_EQ(p.speciesId, (int16_t)1);
 }
@@ -944,8 +946,11 @@ TEST(offline, el_huevo_espera_a_que_vuelvas) {
   p.syncClock(1000u * 86400 + 600);  // 10 minutos
   CHECK(p.isEgg());
   CHECK_EQ(p.ageMinutes, (uint32_t)0);
-  advance(p, 3);  // encendida si eclosiona sola
+  advance(p, 600);  // encendida tampoco: espera a que la toques
+  CHECK(p.isEgg());
+  p.eggTap(); p.eggTap(); p.eggTap();
   CHECK(!p.isEgg());
+  CHECK_EQ(p.fullness, (uint8_t)90);  // nace con todo lleno
   CHECK_RANGE(p.speciesId, (int16_t)1, (int16_t)DEX_COUNT);
 }
 
@@ -1084,4 +1089,20 @@ TEST(growth, evolucionar_fija_el_suelo) {
   p.evolve();
   CHECK_EQ(p.speciesId, (int16_t)5);
   CHECK_EQ(p.growthFloor, (uint32_t)(15 * 60));
+}
+
+TEST(growth, agotada_se_echa_una_siesta_y_despierta_sola) {
+  Pet p;
+  makePet(p, 4);
+  setStats(p, 80, 80, 9, 80);
+  advance(p, 1);
+  CHECK(p.sleeping);
+  CHECK(p.napping);
+  advance(p, 30);
+  CHECK(!p.sleeping);
+  CHECK(p.energy > 80);  // desperto con la energia llena
+  // si la duermes tu, no se despierta sola
+  p.toggleLight();
+  advance(p, 60);
+  CHECK(p.sleeping);
 }

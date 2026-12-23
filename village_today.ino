@@ -1005,13 +1005,6 @@ void companionTick() {
   pet.gentle = true;
   pet.holiday = comp.holiday;
   audioSetQuiet(comp.quietAt(t.tm_hour));
-  if (pet.ranAwaySpecies) {  // se fue con Nurse El por abandono: avisarlo una vez
-    char m[96];
-    snprintf(m, sizeof(m), "%s was so neglected it went to stay with Nurse El. Visit it in the Sanctuary.",
-             dexName(pet.ranAwaySpecies));
-    villageToast(m, 6000);
-    pet.clearRanAway();
-  }
   if (!today || pet.isEgg()) {
     lastWorldSpecies = pet.isEgg() ? 0 : lastWorldSpecies;
     return;

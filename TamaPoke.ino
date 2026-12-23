@@ -281,6 +281,8 @@ extern int16_t pmdHeadX, pmdHeadY, pmdHeadW;
 bool drawPaper(uint32_t now, bool night);
 void drawWeatherFx(uint32_t now, bool night);
 void drawWornHat();
+void drawAwayCard();
+bool awayCardTap(int16_t x, int16_t y);
 void extrasTick(uint32_t today, const struct tm &t);
 void coinsEarn(uint8_t src, uint16_t amount);
 void nyTick(uint16_t year);
@@ -1611,6 +1613,7 @@ void onTap(int16_t x, int16_t y) {
     confirmUntil = 0;
     return;
   }
+  if (awayCardTap(x, y)) return;  // primero hay que leer la nota de Nurse El
   if (lifeToolsTap(x, y)) return;  // caja de herramientas y modo pala
   if (feedMenuUntil) {       // selector de comida (+ donut para la linea de Bumpy) + Mercado
     int nf = pet.lovesDonuts() ? 5 : 4, n = nf + 1, x0 = CX - n * 33 + 1;
@@ -2154,6 +2157,7 @@ bool render() {
   }
 
   lifeDrawToolsMenu();  // caja de herramientas (limpiar)
+  drawAwayCard();       // se fue con Nurse El: tarjeta hasta que la leas
   // selector de comida
   if (feedMenuUntil) {
     if (!timeLeft(feedMenuUntil)) {

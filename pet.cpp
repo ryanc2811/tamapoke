@@ -164,10 +164,7 @@ void Pet::tick() {
                             // eleccion del jugador
   ageMinutes++;
 
-  if (isEgg()) {
-    if (ageMinutes >= 3) hatch();  // si no lo tocas, eclosiona solo a los 3 min
-    return;
-  }
+  if (isEgg()) return;  // nunca eclosiona sola: espera a que la toques (y se vea nacer)
 
   // el sueño es descanso: la energia se recupera y las necesidades bajan MUCHO
   // mas lento que despierto y con suelo (amanece pidiendo algo de mimo, no a
@@ -175,6 +172,11 @@ void Pet::tick() {
   // El peso aun se quema; la racha de buen cuidado (goodTicks) queda en pausa.
   if (sleeping) {
     energy = clamp100(energy + 6);
+    if (napping && energy >= 100) {  // siesta terminada: vuelve contigo
+      sleeping = napping = false;
+      pendingSave = true;
+      return;
+    }
     if (weight > 0 && ageMinutes % 3 == 0) weight--;
     if (ageMinutes % 2 == 0) {                 // ~4x mas lento que despierto
       fullness = dropTo(fullness, 1, 30);
@@ -193,7 +195,15 @@ void Pet::tick() {
   }
 
   fullness = clamp100(fullness - 2);
+  uint8_t energyBefore = energy;
   energy = clamp100(energy - 1);
+  // agotada: al cruzar a casi cero se echa una siesta ella sola (y despierta
+  // sola con la energia llena). Si la despiertas tu, la respeta y sigue en pie.
+  if (energyBefore > 8 && energy <= 8) {
+    sleeping = napping = true;
+    pendingSave = true;
+    return;
+  }
   if (fullness > 40 && poops < 3 && random(100) < 15) poops++;
 
   hygiene = clamp100(hygiene - 1 - 4 * poops);
@@ -498,6 +508,13 @@ void Pet::hatch() {
   // el primero de todos (Bumpy) lleva la cinta de fundador para siempre
   recFlags = registeredCount() == 0 ? PR_FOUNDER : 0;
   registerSpecies(speciesId);  // criado = registrado en la pokedex
+  // nace con las necesidades llenas: empieza de cero contigo delante
+  fullness = joy = hygiene = 90;
+  energy = 100;
+  poops = 0;
+  sick = false;
+  neglectTicks = 0;
+  careMistakes = 0;
   checkMedals();     // por si nace ya en forma final (legendario)
   sfxPlay(SFX_HATCH);
   save();
@@ -714,6 +731,7 @@ void Pet::toggleLight() {
   if (ceremony != CER_NONE) return;
   if (isEgg()) return;
   sleeping = !sleeping;
+  napping = false;  // la apagaste tu: duerme hasta que la despiertes
   save();
 }
 
@@ -784,6 +802,7 @@ void Pet::save() {
   prefs.putUChar("crack", eggTaps);
   prefs.putUChar("mist", careMistakes);
   prefs.putBool("sleep", sleeping);
+  prefs.putBool("nap", napping);
   prefs.putUChar("lend", lastEnd);
   if (lastSeenEpoch) prefs.putUInt("seen", lastSeenEpoch);
   prefs.putBytes("dexreg", dexReg, sizeof(dexReg));
@@ -865,6 +884,7 @@ void Pet::load() {
   eggTaps = prefs.getUChar("crack", 0);
   careMistakes = prefs.getUChar("mist", 0);
   sleeping = prefs.getBool("sleep", false);
+  napping = prefs.getBool("nap", false);
   lastEnd = prefs.getUChar("lend", CER_NONE);
   prefs.getBytes("dexreg", dexReg, sizeof(dexReg));
   streak = prefs.getUShort("strk", 0);
