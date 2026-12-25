@@ -10,6 +10,11 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Fixed / changed
 
+- Battery gauge: the percentage now always comes from the battery voltage (corrected for charging and
+  screen load) and moves at most 1 % every 40 s (faster only when it is far off). No more jump when you
+  plug in, no getting stuck at 85 % while charging, and no fast countdown after unplugging; it shows 100 %
+  when the charger reports full. The low-battery shutdown still uses the real voltage.
+
 - Eggs never hatch on their own any more: they wait for you to tap them, so you always see the hatching,
   and the new Pokémon starts with full needs.
 - If your Pokémon went to stay with Nurse El while you were away, a note now stays on screen until you

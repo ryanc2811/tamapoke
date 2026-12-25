@@ -152,15 +152,22 @@ static void refreshPower() {
   cachedUsb = pmu.isVbusIn();
   // En descarga el porcentaje sale de la curva de una celda LiPo (batcurve.h); con USB o cargando
   // la tension sube por la carga y no vale, y se usa la del PMU.
+  // El porcentaje sale siempre de la tension con la curva LiPo (batcurve.h), compensada y a
+  // ritmo lento (BatMonitor): el indicador del AXP2101 sin calibrar se quedaba clavado (85 %)
+  // cargando y luego caia en picado al desenchufar.
   bool discharging = conn && !cachedUsb && !cachedCharging;
   if (discharging != monDischarging) {
-    mon.reset();
-    mon.seed(cachedPct);  // al desenchufar el porcentaje no sube (la tension sigue inflada por la carga)
+    mon.restart();  // nueva media de tension; el numero mostrado no salta
     monDischarging = discharging;
   }
-  if (discharging) cachedPct = mon.sample((int)pmu.getBattVoltage(), now);
-  else cachedPct = conn ? pmu.getBatteryPercent() : -1;
-  if (cachedPct < 0 && conn) cachedPct = pmu.getBatteryPercent();  // sin lectura de tension
+  if (!conn) {
+    cachedPct = -1;
+  } else {
+    int mv = (int)pmu.getBattVoltage();
+    if (discharging) cachedPct = mon.sample(mv, now);
+    else cachedPct = mon.sampleCharging(mv, now, cachedUsb && pmu.getChargerStatus() == XPOWERS_AXP2101_CHG_DONE_STATE);
+    if (cachedPct < 0) cachedPct = pmu.getBatteryPercent();  // sin lectura de tension
+  }
 }
 
 int batPercent() { refreshPower(); return cachedPct; }

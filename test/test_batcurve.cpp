@@ -73,7 +73,7 @@ TEST(batcurve, el_porcentaje_solo_baja_en_descarga) {
 
 TEST(batcurve, sin_semilla_arranca_en_la_curva) {
   BatMonitor m;
-  CHECK_EQ(m.sample(3840, 1000), 50);
+  CHECK_EQ(m.sample(3840, 1000), batPercentFromMv(3840 + BAT_LOAD_MV));
   m.reset();
   CHECK_EQ(m.pct, -1);
 }
@@ -111,4 +111,30 @@ TEST(batcurve, clave_del_indicador_cambia_con_porcentaje_y_carga) {
   // every shown percentage (with and without charging) has its own key
   for (int a = 0; a <= 100; a++)
     for (int b = a + 1; b <= 100; b++) CHECK(batGaugeKey(a, false) != batGaugeKey(b, false));
+}
+
+TEST(batcurve, al_enchufar_no_salta_y_al_desenchufar_no_se_desploma) {
+  BatMonitor m;
+  CHECK_EQ(m.sample(3690 - BAT_LOAD_MV, 1000), 10);  // 10 % en descarga
+  m.restart();  // enchufa: la tension sube de golpe por la carga
+  uint32_t t = 1000;
+  int p = m.sampleCharging(3690 + BAT_CHG_MV + 120, t += 2000, false);
+  CHECK(p <= 11);  // nada de saltar al 47
+  for (int i = 0; i < 30; i++) p = m.sampleCharging(3690 + BAT_CHG_MV + 120, t += 2000, false);
+  CHECK(p > 10 && p < 30);  // sube poco a poco
+  // desenchufa: la tension cae a lo real (~mismo nivel), no se desploma
+  m.restart();
+  int q = p;
+  for (int i = 0; i < 15; i++) q = m.sample(3690, t += 1000);  // 15 s
+  CHECK(p - q <= 2);
+}
+
+TEST(batcurve, cargando_no_pasa_de_99_hasta_terminar) {
+  BatMonitor m;
+  uint32_t t = 0;
+  int p = 0;
+  for (int i = 0; i < 2000; i++) p = m.sampleCharging(4400, t += 10000, false);
+  CHECK_EQ(p, 99);
+  for (int i = 0; i < 10; i++) p = m.sampleCharging(4200, t += 50000, true);
+  CHECK_EQ(p, 100);
 }

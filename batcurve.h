@@ -58,15 +58,40 @@ inline int ballBatPercentFromRaw(int raw) {
 #define BAT_CUTOFF_MS 30000UL
 #define BAT_BOOT_GRACE_MS 30000UL  // tras arrancar no se apaga: la primera tension aun no dice nada
 
+// La tension engaña en los cambios: cargando sube ~150 mV y con la pantalla encendida cae ~60 mV.
+// Por eso el porcentaje mostrado (1) compensa esos desfases, (2) solo sube mientras carga y solo baja
+// en descarga, y (3) cambia como mucho un 1 % cada BAT_STEP_MS (mas rapido si se ha alejado mucho).
+// Asi no salta del 10 al 47 al enchufar ni cae un 1 % por segundo al desenchufar. El apagado por
+// bateria baja NO usa el porcentaje: sigue mirando la tension real (seguro aunque el numero vaya lento).
+#define BAT_LOAD_MV 60
+#define BAT_CHG_MV 150
+#define BAT_STEP_MS 40000UL
+#define BAT_FAST_STEP_MS 8000UL
+#define BAT_FAST_GAP 20
+
 struct BatMonitor {
   int smoothMv = 0;
   int pct = -1;            // ultimo porcentaje mostrado (-1 = aun sin lectura)
+  uint32_t lastStep = 0;
   uint32_t lowSince = 0;
   uint8_t lowReads = 0;
 
-  void reset() { smoothMv = 0; pct = -1; lowSince = 0; lowReads = 0; }
-  // limite superior del porcentaje al empezar la descarga (el que mostraba el PMU)
+  void reset() { smoothMv = 0; pct = -1; lastStep = 0; lowSince = 0; lowReads = 0; }
+  // al cambiar entre carga y descarga: nueva media de tension, pero el numero mostrado sigue igual
+  void restart() { smoothMv = 0; lowSince = 0; lowReads = 0; }
   void seed(int p) { if (pct < 0 && p >= 0) pct = p; }
+
+  // acerca pct a target un 1 % por paso, solo en la direccion permitida (dir -1 baja, +1 sube)
+  int approach(int target, uint32_t now, int dir) {
+    if (pct < 0) { pct = target; lastStep = now; return pct; }
+    if (now < lastStep) lastStep = now;  // reloj hacia atras: no cuenta como espera
+    int gap = (target - pct) * dir;
+    if (gap <= 0) return pct;
+    uint32_t wait = gap > BAT_FAST_GAP ? BAT_FAST_STEP_MS : BAT_STEP_MS;
+    if (now - lastStep >= wait) { pct += dir; lastStep = now; }
+    return pct;
+  }
+
   // Una lectura en descarga (sin USB ni carga). Devuelve el porcentaje, -1 si no hubo lectura.
   int sample(int mv, uint32_t now) {
     if (mv <= 0) { lowReads = 0; lowSince = 0; return -1; }
@@ -78,9 +103,16 @@ struct BatMonitor {
       lowReads = 0;
       lowSince = 0;
     }
-    int c = batPercentFromMv(smoothMv);
-    if (pct < 0 || c < pct) pct = c;
-    return pct;
+    return approach(batPercentFromMv(smoothMv + BAT_LOAD_MV), now, -1);
+  }
+
+  // Una lectura cargando (USB). full = el cargador dice "carga completa": entonces sube hasta 100.
+  int sampleCharging(int mv, uint32_t now, bool full) {
+    if (mv <= 0 && !full) return pct;
+    if (mv > 0) smoothMv = smoothMv ? smoothMv + (mv - smoothMv) / 4 : mv;
+    int target = full ? 100 : batPercentFromMv(smoothMv - BAT_CHG_MV);
+    if (!full && target > 99) target = 99;  // el 100 solo cuando termina de cargar
+    return approach(target, now, +1);
   }
   bool shutdownNeeded(uint32_t now) const {
     return now >= BAT_BOOT_GRACE_MS && lowReads >= BAT_CUTOFF_READS && now - lowSince >= BAT_CUTOFF_MS;
